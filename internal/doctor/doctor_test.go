@@ -186,6 +186,10 @@ func TestClaude(t *testing.T) {
 		{ClaudeInput{OAuthToken: "sk-ant-oat01-xyz"}, OK},
 		{ClaudeInput{APIKey: "sk-ant-api03-xyz"}, OK},
 		{ClaudeInput{APIKey: "hello"}, Warn},
+		// With an endpoint override the credential format is the endpoint's
+		// business: accepted without a warning.
+		{ClaudeInput{APIKey: "hello", BaseURL: "https://llm.example.com/anthropic"}, OK},
+		{ClaudeInput{OAuthToken: "hello", BaseURL: "https://llm.example.com/anthropic"}, OK},
 		{ClaudeInput{}, Fail},
 	} {
 		r := Run(context.Background(), t0, Claude(c.in))
@@ -193,23 +197,52 @@ func TestClaude(t *testing.T) {
 			t.Errorf("%+v: %+v", c.in, got)
 		}
 	}
+	ep := byID(Run(context.Background(), t0, Claude(ClaudeInput{})))["claude.endpoint"]
+	if ep.Status != OK || ep.Detail != "api.anthropic.com (по умолчанию)" {
+		t.Errorf("default endpoint: %+v", ep)
+	}
+	ep = byID(Run(context.Background(), t0, Claude(ClaudeInput{BaseURL: "https://llm.example.com/anthropic"})))["claude.endpoint"]
+	if ep.Status != OK || !strings.Contains(ep.Detail, "llm.example.com") {
+		t.Errorf("custom endpoint: %+v", ep)
+	}
 }
 
 func TestEgress(t *testing.T) {
 	m := byID(Run(context.Background(), t0, Egress(EgressInput{Proxy: "http://egress:3128", Allow: []string{"statsig.anthropic.com"},
-		Dial: func(context.Context, string) (string, error) { return "HTTP/1.1 200 Connection established", nil }})))
+		Dial: func(context.Context, string, string) (string, error) { return "HTTP/1.1 200 Connection established", nil }})))
 	if m["egress.allow"].Status != Fail || m["egress.proxy"].Status != OK {
 		t.Errorf("allow: %+v", m)
 	}
 	m = byID(Run(context.Background(), t0, Egress(EgressInput{Proxy: "http://egress:3128", Allow: []string{"api.anthropic.com"},
-		Dial: func(context.Context, string) (string, error) { return "", errors.New("no such host") }})))
+		Dial: func(context.Context, string, string) (string, error) { return "", errors.New("no such host") }})))
 	if m["egress.proxy"].Status != Warn || !strings.Contains(m["egress.proxy"].Action, "docker compose exec reviewbot reviewbot doctor") {
 		t.Errorf("unreachable: %+v", m)
 	}
 	m = byID(Run(context.Background(), t0, Egress(EgressInput{Proxy: "http://egress:3128", Allow: []string{"api.anthropic.com"},
-		Dial: func(context.Context, string) (string, error) { return "HTTP/1.1 403 Forbidden", nil }})))
+		Dial: func(context.Context, string, string) (string, error) { return "HTTP/1.1 403 Forbidden", nil }})))
 	if m["egress.proxy"].Status != Fail {
 		t.Errorf("refused: %+v", m)
+	}
+	// An endpoint override retargets the allowlist check and the probe.
+	var probed string
+	m = byID(Run(context.Background(), t0, Egress(EgressInput{Proxy: "http://egress:3128", BaseURL: "https://llm.example.com/anthropic",
+		Allow: []string{"api.anthropic.com"},
+		Dial: func(_ context.Context, _, target string) (string, error) { probed = target; return "HTTP/1.1 200 Connection established", nil }})))
+	if m["egress.allow"].Status != Fail || !strings.Contains(m["egress.allow"].Action, "llm.example.com") || probed != "llm.example.com:443" {
+		t.Errorf("custom host missing from allow: %+v, probed %q", m["egress.allow"], probed)
+	}
+	m = byID(Run(context.Background(), t0, Egress(EgressInput{Proxy: "http://egress:3128", BaseURL: "https://llm.example.com:8443/anthropic",
+		Allow: []string{"api.anthropic.com", "llm.example.com"},
+		Dial: func(_ context.Context, _, target string) (string, error) { probed = target; return "HTTP/1.1 200 Connection established", nil }})))
+	if m["egress.allow"].Status != OK || !strings.Contains(m["egress.allow"].Detail, "llm.example.com") || probed != "llm.example.com:8443" {
+		t.Errorf("custom host allowed: %+v, probed %q", m["egress.allow"], probed)
+	}
+	// An unparseable override is a failure, not a silent fallback.
+	m = byID(Run(context.Background(), t0, Egress(EgressInput{Proxy: "http://egress:3128", BaseURL: "::::",
+		Allow: []string{"api.anthropic.com"},
+		Dial: func(context.Context, string, string) (string, error) { return "HTTP/1.1 200 Connection established", nil }})))
+	if m["egress.allow"].Status != Fail || !strings.Contains(m["egress.allow"].Detail, "ANTHROPIC_BASE_URL") {
+		t.Errorf("bad BaseURL: %+v", m["egress.allow"])
 	}
 	if r := Run(context.Background(), t0, Egress(EgressInput{})); r.Results[0].Status != Skip {
 		t.Errorf("no proxy: %+v", r.Results)

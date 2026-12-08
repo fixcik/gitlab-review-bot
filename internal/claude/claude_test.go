@@ -274,6 +274,35 @@ func TestNewRunnerRequiresAuth(t *testing.T) {
 	}
 }
 
+func TestNewRunnerEndpointEnv(t *testing.T) {
+	r, err := newRunner(Options{Mode: "local", ClaudeBin: "/bin/sh"}, func() []string {
+		return []string{
+			"ANTHROPIC_API_KEY=k",
+			"ANTHROPIC_BASE_URL=https://llm.example.com/anthropic",
+			"ANTHROPIC_DEFAULT_HAIKU_MODEL=claude-haiku-5-5",
+			"ANTHROPIC_DEFAULT_SONNET_MODEL=", // empty: not forwarded
+			"GITLAB_TOKEN=glpat-x",
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := strings.Join(r.endpointEnv, ","), "ANTHROPIC_BASE_URL,ANTHROPIC_DEFAULT_HAIKU_MODEL"; got != want {
+		t.Errorf("endpointEnv = %q, want %q", got, want)
+	}
+	// passEnv: credentials first, then endpoint overrides; nothing else leaks.
+	if got, want := strings.Join(r.passEnv(), ","), "ANTHROPIC_API_KEY,ANTHROPIC_BASE_URL,ANTHROPIC_DEFAULT_HAIKU_MODEL"; got != want {
+		t.Errorf("passEnv = %q, want %q", got, want)
+	}
+	r0, err := newRunner(Options{Mode: "local", ClaudeBin: "/bin/sh"}, func() []string { return []string{"CLAUDE_CODE_OAUTH_TOKEN=t"} })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r0.endpointEnv) != 0 || strings.Join(r0.passEnv(), ",") != "CLAUDE_CODE_OAUTH_TOKEN" {
+		t.Errorf("no overrides: endpointEnv=%v passEnv=%v", r0.endpointEnv, r0.passEnv())
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Output parsing
 // ---------------------------------------------------------------------------

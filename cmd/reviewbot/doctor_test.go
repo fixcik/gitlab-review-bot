@@ -61,7 +61,7 @@ func TestRunDoctor(t *testing.T) {
 	envPath := filepath.Join(dir, ".env")
 	os.WriteFile(cfgPath, []byte("gitlab:\n  url: \""+gl.URL+"\"\n  groups: [\"backend\"]\n  events: \"poll\"\nsandbox:\n  egress_proxy: \"http://egress:3128\"\n"), 0o644)
 	os.WriteFile(envPath, []byte("GITLAB_TOKEN=glpat-SECRET\nCLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-SECRET\n"), 0o600)
-	deps := doctorDeps{exec: fakeDocker, dial: func(context.Context, string) (string, error) { return "HTTP/1.1 200 Connection established", nil }}
+	deps := doctorDeps{exec: fakeDocker, dial: func(context.Context, string, string) (string, error) { return "HTTP/1.1 200 Connection established", nil }}
 
 	var out, errb bytes.Buffer
 	code := runDoctor(context.Background(), []string{"-config", cfgPath, "-env", envPath}, &out, &errb, deps)

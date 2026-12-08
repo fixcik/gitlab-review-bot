@@ -59,7 +59,10 @@ const (
 type runner struct {
 	o       Options
 	authEnv []string // names of credential env vars present in the service env
-	log     *slog.Logger
+	// endpointEnv are the endpoint override vars (core.ClaudeEndpointEnv)
+	// present in the service env; empty names are not forwarded.
+	endpointEnv []string
+	log         *slog.Logger
 	// environ is the service environment (overridable in tests).
 	environ func() []string
 	user    string // docker --user
@@ -68,6 +71,17 @@ type runner struct {
 	advisorOff atomic.Bool
 	// deepWarned: a failed deep-review call was logged (once per process).
 	deepWarned atomic.Bool
+}
+
+// presentEnv is every name of the list set to a non-empty value in env.
+func presentEnv(env map[string]string, names []string) []string {
+	var out []string
+	for _, name := range names {
+		if env[name] != "" {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // NewRunner validates options and returns a core.Runner.
@@ -97,11 +111,8 @@ func newRunner(o Options, environ func() []string) (*runner, error) {
 		r.user = fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid())
 	}
 	env := envMap(environ())
-	for _, name := range authEnvNames {
-		if env[name] != "" {
-			r.authEnv = append(r.authEnv, name)
-		}
-	}
+	r.authEnv = presentEnv(env, authEnvNames)
+	r.endpointEnv = presentEnv(env, core.ClaudeEndpointEnv())
 	if len(r.authEnv) == 0 {
 		return nil, errors.New("claude: neither CLAUDE_CODE_OAUTH_TOKEN nor ANTHROPIC_API_KEY is set")
 	}

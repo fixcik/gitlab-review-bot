@@ -134,10 +134,10 @@ func TestDialConnect(t *testing.T) {
 		}
 		c.Close()
 	}()
-	if line, err := dialConnect(context.Background(), ln.Addr().String()); err != nil || !strings.Contains(line, " 200") {
+	if line, err := dialConnect(context.Background(), ln.Addr().String(), "api.anthropic.com:443"); err != nil || !strings.Contains(line, " 200") {
 		t.Fatalf("connect: %q %v", line, err)
 	}
-	if _, err := dialConnect(context.Background(), "127.0.0.1:1"); err == nil {
+	if _, err := dialConnect(context.Background(), "127.0.0.1:1", "api.anthropic.com:443"); err == nil {
 		t.Error("a closed port must fail")
 	}
 	// The default dialer is used when none is given (proxy unreachable).

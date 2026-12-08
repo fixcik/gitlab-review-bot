@@ -251,7 +251,7 @@ func buildDockerArgs(o Options, s containerSpec) []string {
 }
 
 // reviewSpec is the container for a Claude run: internal network, egress
-// proxy, credentials forwarded by name.
+// proxy, credentials and endpoint overrides forwarded by name.
 func reviewSpec(o Options, name, hostDir, user string, authEnv []string, claudeArgs []string) containerSpec {
 	return containerSpec{
 		Name:    name,
