@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -59,10 +60,11 @@ const (
 type runner struct {
 	o       Options
 	authEnv []string // names of credential env vars present in the service env
-	// endpointEnv are the endpoint override vars (core.ClaudeEndpointEnv)
-	// present in the service env; empty names are not forwarded.
-	endpointEnv []string
-	log         *slog.Logger
+	// passEnv is what the Claude container forwards by name from the docker
+	// CLI's environment: authEnv, then the endpoint overrides
+	// (core.ClaudeEndpointEnv) that are set. Values never reach the argv.
+	passEnv []string
+	log     *slog.Logger
 	// environ is the service environment (overridable in tests).
 	environ func() []string
 	user    string // docker --user
@@ -102,6 +104,11 @@ func newRunner(o Options, environ func() []string) (*runner, error) {
 	if o.DockerBin == "" {
 		o.DockerBin = "docker"
 	}
+	// An overridden endpoint is a third party: when it has its own key, the
+	// Anthropic subscription token is not handed to it.
+	if e := envMap(environ()); e["ANTHROPIC_BASE_URL"] != "" && e["ANTHROPIC_API_KEY"] != "" {
+		o.HideEnv = slices.Concat(o.HideEnv, []string{"CLAUDE_CODE_OAUTH_TOKEN"})
+	}
 	if len(o.HideEnv) > 0 {
 		base, hide := environ, append([]string(nil), o.HideEnv...)
 		environ = func() []string { return filterEnv(base(), hide) }
@@ -112,7 +119,7 @@ func newRunner(o Options, environ func() []string) (*runner, error) {
 	}
 	env := envMap(environ())
 	r.authEnv = presentEnv(env, authEnvNames)
-	r.endpointEnv = presentEnv(env, core.ClaudeEndpointEnv())
+	r.passEnv = slices.Concat(r.authEnv, presentEnv(env, core.ClaudeEndpointEnv()))
 	if len(r.authEnv) == 0 {
 		return nil, errors.New("claude: neither CLAUDE_CODE_OAUTH_TOKEN nor ANTHROPIC_API_KEY is set")
 	}

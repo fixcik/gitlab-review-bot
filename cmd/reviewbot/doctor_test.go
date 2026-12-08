@@ -61,7 +61,9 @@ func TestRunDoctor(t *testing.T) {
 	envPath := filepath.Join(dir, ".env")
 	os.WriteFile(cfgPath, []byte("gitlab:\n  url: \""+gl.URL+"\"\n  groups: [\"backend\"]\n  events: \"poll\"\nsandbox:\n  egress_proxy: \"http://egress:3128\"\n"), 0o644)
 	os.WriteFile(envPath, []byte("GITLAB_TOKEN=glpat-SECRET\nCLAUDE_CODE_OAUTH_TOKEN=sk-ant-oat01-SECRET\n"), 0o600)
-	deps := doctorDeps{exec: fakeDocker, dial: func(context.Context, string, string) (string, error) { return "HTTP/1.1 200 Connection established", nil }}
+	deps := doctorDeps{exec: fakeDocker, dial: func(context.Context, string, string) (string, error) {
+		return "HTTP/1.1 200 Connection established", nil
+	}}
 
 	var out, errb bytes.Buffer
 	code := runDoctor(context.Background(), []string{"-config", cfgPath, "-env", envPath}, &out, &errb, deps)
@@ -159,9 +161,15 @@ func TestLoadServeConfigNeedsInit(t *testing.T) {
 func TestDoctorInputsFromConfig(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.GitLab.URL, cfg.GitLab.Groups, cfg.GitLab.Token, cfg.GitLab.CAFile = "https://g", []string{"a"}, "t", "/etc/ca.pem"
-	in := doctorInputs("c.yaml", &cfg, nil, func(k string) string { return map[string]string{"ANTHROPIC_API_KEY": "k"}[k] })
-	if in.GitLab.URL != "https://g" || in.Docker.Image != cfg.Sandbox.Image || in.Egress.Proxy != cfg.Sandbox.EgressProxy || in.Claude.APIKey != "k" || in.ConfigPath != "c.yaml" || in.GitLab.CAFile != "/etc/ca.pem" {
+	in := doctorInputs("c.yaml", &cfg, nil, func(k string) string {
+		return map[string]string{"ANTHROPIC_API_KEY": "k", "ANTHROPIC_BASE_URL": "https://llm"}[k]
+	})
+	if in.GitLab.URL != "https://g" || in.Docker.Image != cfg.Sandbox.Image || in.Egress.Proxy != cfg.Sandbox.EgressProxy || in.Claude.APIKey != "k" || in.Claude.BaseURL != "https://llm" || in.Egress.BaseURL != "https://llm" || in.ConfigPath != "c.yaml" || in.GitLab.CAFile != "/etc/ca.pem" {
 		t.Fatalf("%+v", in)
+	}
+	cfg.Sandbox.Mode = "local"
+	if !doctorInputs("c.yaml", &cfg, nil, func(string) string { return "" }).Egress.Local {
+		t.Fatal("local mode must be passed to the egress check")
 	}
 }
 
@@ -180,6 +188,10 @@ func TestRunInit(t *testing.T) {
 	// Existing files are the defaults; no terminal -> usage error.
 	os.WriteFile("config.yaml", []byte("data_dir: \"/srv/rb\"\ngitlab:\n  url: \"https://g.example\"\n  groups: [\"backend\"]\n  ca_file: \"/etc/ca.pem\"\n"), 0o644)
 	os.WriteFile(".env", []byte("GITLAB_TOKEN=glpat-SECRET\nANTHROPIC_API_KEY=sk-ant-api03-SECRET\n"), 0o600)
+	os.WriteFile("endpoint.env", []byte("ANTHROPIC_BASE_URL=https://llm.example.com\n"), 0o600)
+	if v, _ := initDefaults("config.yaml", "endpoint.env"); v.ClaudeBaseURL != "https://llm.example.com" {
+		t.Fatalf("endpoint default %+v", v)
+	}
 	v, err := initDefaults("config.yaml", ".env")
 	if err != nil || v.GitLabURL != "https://g.example" || v.DataDir != "/srv/rb" || v.BotToken != "glpat-SECRET" || v.ClaudeAPIKey == "" || v.Groups[0] != "backend" || v.CAFile != "/etc/ca.pem" {
 		t.Fatalf("defaults %+v %v", v, err)

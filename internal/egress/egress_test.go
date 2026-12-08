@@ -224,3 +224,18 @@ func TestAllowedMatcher(t *testing.T) {
 		}
 	}
 }
+
+func TestRefusal(t *testing.T) {
+	allow := []string{"*.example.com", "10.0.0.5"}
+	for _, c := range []struct{ host, port, want string }{
+		{"llm.example.com", "443", ""},
+		{"LLM.Example.com.", "443", ""},
+		{"llm.example.com", "8443", "port not allowed"},
+		{"10.0.0.5", "443", "IP literals not allowed"},
+		{"example.org", "443", NotInAllowlist},
+	} {
+		if got := Refusal(allow, c.host, c.port); got != c.want {
+			t.Errorf("Refusal(%s:%s) = %q, want %q", c.host, c.port, got, c.want)
+		}
+	}
+}

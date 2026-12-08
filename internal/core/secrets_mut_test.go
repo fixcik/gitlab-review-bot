@@ -16,10 +16,6 @@ func TestSecretEnvClassification(t *testing.T) {
 		{"MAP_TOKEN", true, true},
 		{"CLAUDE_CODE_OAUTH_TOKEN", true, false}, // Claude gets its own credential
 		{"anthropic_api_key", true, false},
-		// Endpoint overrides are not secrets: they may appear in logs and
-		// exec environments.
-		{"ANTHROPIC_BASE_URL", false, false},
-		{"ANTHROPIC_DEFAULT_SONNET_MODEL", false, false},
 		{"PATH", false, false},
 		{"GITLAB_TOKEN_X", false, false}, // exact names only
 		{"", false, false},
@@ -31,6 +27,7 @@ func TestSecretEnvClassification(t *testing.T) {
 			t.Errorf("IsServiceSecretEnv(%q) = %v", tc.name, got)
 		}
 	}
+	// Endpoint overrides may appear in logs and exec environments.
 	for _, n := range ClaudeEndpointEnv() {
 		if IsSecretEnv(n) {
 			t.Errorf("IsSecretEnv(%q) = true; endpoint overrides are not secrets", n)

@@ -3,6 +3,7 @@ package claude
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/fixcik/gitlab-review-bot/internal/core"
@@ -252,13 +253,13 @@ func buildDockerArgs(o Options, s containerSpec) []string {
 
 // reviewSpec is the container for a Claude run: internal network, egress
 // proxy, credentials and endpoint overrides forwarded by name.
-func reviewSpec(o Options, name, hostDir, user string, authEnv []string, claudeArgs []string) containerSpec {
+func reviewSpec(o Options, name, hostDir, user string, passEnv []string, claudeArgs []string) containerSpec {
 	return containerSpec{
 		Name:    name,
 		HostDir: hostDir,
 		User:    user,
 		Network: o.Network,
-		PassEnv: authEnv,
+		PassEnv: passEnv,
 		WorkRO:  true,
 		SetEnv: []string{
 			"HTTPS_PROXY=" + o.EgressProxy,
@@ -331,8 +332,9 @@ func scrubEnv(env []string) []string {
 func localClaudeEnv(env []string) []string {
 	out := make([]string, 0, len(env)+2)
 	for _, kv := range env {
-		name, _, _ := strings.Cut(kv, "=")
-		if core.IsServiceSecretEnv(name) {
+		name, value, _ := strings.Cut(kv, "=")
+		// An empty endpoint override (.env.example) means unset, as in docker mode.
+		if core.IsServiceSecretEnv(name) || value == "" && slices.Contains(core.ClaudeEndpointEnv(), name) {
 			continue
 		}
 		out = append(out, kv)

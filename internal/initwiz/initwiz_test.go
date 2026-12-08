@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/fixcik/gitlab-review-bot/internal/doctor"
 	"github.com/fixcik/gitlab-review-bot/internal/dotenv"
 )
 
@@ -746,4 +747,27 @@ func TestSandboxImagePull(t *testing.T) {
 			}
 		}
 	})
+}
+
+// The endpoint override reaches the wizard's Claude check.
+func TestClaudeCheckUsesEndpointOverride(t *testing.T) {
+	w := &wizard{ctx: context.Background(), v: Values{ClaudeAPIKey: "k", ClaudeBaseURL: "https://llm.example.com"}}
+	rs := w.claude()
+	if len(rs) != 2 || rs[0].Status != doctor.OK || rs[1].Detail != "https://llm.example.com" {
+		t.Fatalf("%+v", rs)
+	}
+}
+
+// Endpoint overrides from the environment are saved with the key; without
+// them the file's own lines are left alone.
+func TestEnvSetsSaveEndpointOverrides(t *testing.T) {
+	env := map[string]string{"ANTHROPIC_BASE_URL": "https://llm.example.com"}
+	w := &wizard{sys: System{Getenv: func(k string) string { return env[k] }}, opt: Options{ConfigPath: "config.yaml"}}
+	m := w.envSets()
+	if m["ANTHROPIC_BASE_URL"] != "https://llm.example.com" {
+		t.Fatalf("%v", m)
+	}
+	if _, ok := m["ANTHROPIC_DEFAULT_OPUS_MODEL"]; ok {
+		t.Fatalf("unset override written: %v", m)
+	}
 }

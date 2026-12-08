@@ -10,17 +10,10 @@ import (
 	"github.com/fixcik/gitlab-review-bot/internal/core"
 )
 
-// passEnv is every variable name the Claude container forwards from the
-// docker CLI's own environment: credentials first, then endpoint overrides.
-// Values never appear on the command line.
-func (r *runner) passEnv() []string {
-	return append(append([]string(nil), r.authEnv...), r.endpointEnv...)
-}
-
 // dockerClaudeCmd is `docker run` of a review container named name.
 func (r *runner) dockerClaudeCmd(ctx context.Context, req core.RunRequest, name, dir string, ro readOnlyDirs, mcp *mcpSetup, claudeArgs []string) *exec.Cmd {
 	claudeArgs = append(claudeArgs, addDirArgs(ro, true)...) // variadic flag: keep last
-	spec := reviewSpec(r.o, name, dir, r.user, r.passEnv(), claudeArgs)
+	spec := reviewSpec(r.o, name, dir, r.user, r.passEnv, claudeArgs)
 	spec.ROMounts = ro.mounts()
 	if mcp != nil {
 		spec.ROMounts = append(spec.ROMounts, *mcp.mount)

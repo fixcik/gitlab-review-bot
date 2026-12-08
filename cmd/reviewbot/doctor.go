@@ -32,7 +32,7 @@ func doctorInputs(path string, cfg *config.Service, validErr error, getenv func(
 			Events: cfg.GitLab.Events, WebhookURL: cfg.GitLab.WebhookURL, WebhookSecret: cfg.GitLab.WebhookSecret,
 		},
 		Docker: doctor.DockerInput{Image: cfg.Sandbox.Image, Network: cfg.Sandbox.Network, GOOS: runtime.GOOS},
-		Egress: doctor.EgressInput{Proxy: cfg.Sandbox.EgressProxy, Allow: cfg.Sandbox.EgressAllow, BaseURL: getenv("ANTHROPIC_BASE_URL")},
+		Egress: doctor.EgressInput{Proxy: cfg.Sandbox.EgressProxy, Allow: cfg.Sandbox.EgressAllow, BaseURL: getenv("ANTHROPIC_BASE_URL"), Local: cfg.Sandbox.Mode == "local"},
 		Claude: doctor.ClaudeInput{OAuthToken: getenv("CLAUDE_CODE_OAUTH_TOKEN"), APIKey: getenv("ANTHROPIC_API_KEY"), BaseURL: getenv("ANTHROPIC_BASE_URL")},
 	}
 }

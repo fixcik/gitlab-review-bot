@@ -23,6 +23,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/fixcik/gitlab-review-bot/internal/core"
 	"github.com/fixcik/gitlab-review-bot/internal/doctor"
 	"github.com/fixcik/gitlab-review-bot/internal/dotenv"
 )
@@ -56,6 +57,9 @@ type Values struct {
 
 	BotToken, ServiceToken, WebhookSecret string
 	ClaudeOAuth, ClaudeAPIKey             string
+	// ClaudeBaseURL (ANTHROPIC_BASE_URL) is not asked for: it is read for the
+	// checks, and an override from the environment is saved next to the key.
+	ClaudeBaseURL string
 }
 
 // Options are the command line.
@@ -290,6 +294,7 @@ func (w *wizard) defaults() Values {
 		WebhookSecret: first(env("GITLAB_WEBHOOK_SECRET"), w.old.WebhookSecret),
 		ClaudeOAuth:   first(env("CLAUDE_CODE_OAUTH_TOKEN"), w.old.ClaudeOAuth),
 		ClaudeAPIKey:  first(env("ANTHROPIC_API_KEY"), w.old.ClaudeAPIKey),
+		ClaudeBaseURL: first(env("ANTHROPIC_BASE_URL"), w.old.ClaudeBaseURL),
 	}
 	if o.Groups != "" {
 		v.Groups = splitGroups(o.Groups)
@@ -391,7 +396,7 @@ func (w *wizard) newSecret() string {
 }
 
 func (w *wizard) claude() []doctor.Result {
-	return doctor.Claude(doctor.ClaudeInput{OAuthToken: w.v.ClaudeOAuth, APIKey: w.v.ClaudeAPIKey}).Check(w.ctx)
+	return doctor.Claude(doctor.ClaudeInput{OAuthToken: w.v.ClaudeOAuth, APIKey: w.v.ClaudeAPIKey, BaseURL: w.v.ClaudeBaseURL}).Check(w.ctx)
 }
 
 // docker: daemon and sandbox image (the network is created by compose).
@@ -611,6 +616,13 @@ func (w *wizard) envSets() map[string]string {
 	if w.sys.GOOS == "linux" && w.sys.SocketGID != nil {
 		if gid, err := w.sys.SocketGID(); err == nil {
 			m["DOCKER_GID"] = gid
+		}
+	}
+	// The key of a custom endpoint is useless without the endpoint.
+	for _, k := range core.ClaudeEndpointEnv() {
+		m[k] = w.sys.Getenv(k)
+		if m[k] == "" {
+			delete(m, k)
 		}
 	}
 	for k, val := range m {

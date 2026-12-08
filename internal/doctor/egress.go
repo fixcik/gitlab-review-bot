@@ -2,12 +2,14 @@ package doctor
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"net"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
+
+	"github.com/fixcik/gitlab-review-bot/internal/egress"
 )
 
 // EgressInput is what the egress checks need.
@@ -19,7 +21,9 @@ type EgressInput struct {
 	// means api.anthropic.com. The allowlist must contain its host, and the
 	// CONNECT probe goes to it instead of the default.
 	BaseURL string
-	// Dial sends CONNECT <target>:443 to the proxy at host:port and returns
+	// Local is sandbox.mode "local": Claude does not go through the proxy.
+	Local bool
+	// Dial sends CONNECT <target> (host:port) to the proxy at host:port and returns
 	// the status line (nil = a real TCP connection).
 	Dial func(ctx context.Context, hostport, target string) (string, error)
 }
@@ -40,46 +44,53 @@ func dialConnect(ctx context.Context, hostport, target string) (string, error) {
 	return strings.TrimSpace(line), err
 }
 
-// endpointTarget is what the sandbox must reach: host for the allowlist
-// check, host:port for the CONNECT probe (the override's port when it names
-// one, 443 otherwise). ok is false when the override does not parse.
-func endpointTarget(baseURL string) (host, probe string, ok bool) {
-	if baseURL == "" {
-		return "api.anthropic.com", "api.anthropic.com:443", true
+const defaultEndpointHost = "api.anthropic.com"
+
+// endpointURL parses the Claude endpoint (empty = the default one). ok is
+// false when it is not an http(s) URL with a host.
+func endpointURL(baseURL string) (u *url.URL, ok bool) {
+	u, err := url.Parse(cmp.Or(baseURL, "https://"+defaultEndpointHost))
+	if err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") {
+		return nil, false
 	}
-	u, err := url.Parse(baseURL)
-	if err != nil || u.Hostname() == "" {
-		return "", "", false
-	}
-	host = u.Hostname()
-	if p := u.Port(); p != "" {
-		return host, host + ":" + p, true
-	}
-	return host, host + ":443", true
+	return u, true
 }
 
 // Egress checks the egress allowlist and the proxy.
 func Egress(in EgressInput) Provider {
 	return ProviderFunc(func(ctx context.Context) []Result {
+		if in.Local {
+			return []Result{{ID: "egress.proxy", Group: "Egress", Title: "прокси песочницы", Status: Skip, Detail: "sandbox.mode: local — прокси не используется"}}
+		}
 		if in.Proxy == "" {
 			return []Result{{ID: "egress.proxy", Group: "Egress", Title: "прокси песочницы", Status: Skip, Detail: "sandbox.egress_proxy не задан"}}
 		}
 		if in.Dial == nil {
 			in.Dial = dialConnect
 		}
-		host, probe, ok := endpointTarget(in.BaseURL)
 		allow := Result{ID: "egress.allow", Group: "Egress", Title: "разрешённые хосты"}
-		switch {
-		case !ok:
-			allow.Status, allow.Detail, allow.Action = Fail,
-				"ANTHROPIC_BASE_URL не разбирается: "+oneLine(in.BaseURL),
-				"проверьте ANTHROPIC_BASE_URL (ожидается https://host/…)"
-		case slices.Contains(in.Allow, host):
-			allow.Status, allow.Detail = OK, host+" в sandbox.egress_allow"
-		default:
-			allow.Status, allow.Detail, allow.Action = Fail, host+" не в sandbox.egress_allow", "добавьте "+host+" в sandbox.egress_allow"
-		}
 		px := Result{ID: "egress.proxy", Group: "Egress", Title: "прокси песочницы"}
+		// unreachable: no allowlist entry would help, so nothing to probe.
+		unreachable := func(detail string) []Result {
+			allow.Status, allow.Detail = Fail, detail
+			allow.Action = "песочнице нужен ANTHROPIC_BASE_URL вида https://доменное-имя/… на порту 443"
+			px.Status, px.Detail = Skip, "не проверяем: сначала исправьте ANTHROPIC_BASE_URL"
+			return []Result{allow, px}
+		}
+		u, ok := endpointURL(in.BaseURL)
+		if !ok || u.Scheme != "https" {
+			return unreachable("ANTHROPIC_BASE_URL не https-адрес")
+		}
+		host, port := u.Hostname(), cmp.Or(u.Port(), "443")
+		probe := net.JoinHostPort(host, port)
+		switch reason := egress.Refusal(in.Allow, host, port); reason {
+		case "":
+			allow.Status, allow.Detail = OK, host+" в sandbox.egress_allow"
+		case egress.NotInAllowlist:
+			allow.Status, allow.Detail, allow.Action = Fail, host+" не в sandbox.egress_allow", "добавьте "+host+" в sandbox.egress_allow"
+		default:
+			return unreachable("прокси не пропустит " + probe + ": " + reason)
+		}
 		proxyHost := in.Proxy
 		if u, err := url.Parse(in.Proxy); err == nil && u.Host != "" {
 			proxyHost = u.Host
@@ -91,6 +102,9 @@ func Egress(in EgressInput) Provider {
 			px.Action = "прокси виден только из сети compose: docker compose up -d и docker compose exec reviewbot reviewbot doctor -config /etc/reviewbot/config.yaml"
 		case strings.Contains(line, " 200"):
 			px.Status, px.Detail = OK, "CONNECT "+probe+" через "+proxyHost
+		case strings.Contains(line, " 502"):
+			px.Status, px.Detail = Fail, "прокси не достучался до "+probe+": "+oneLine(line)
+			px.Action = "проверьте имя хоста (ANTHROPIC_BASE_URL), DNS и доступность endpoint"
 		default:
 			px.Status, px.Detail = Fail, "прокси отказал: "+oneLine(line)
 			px.Action = "проверьте sandbox.egress_allow в конфиге, смонтированном в egress, и перезапустите egress"
