@@ -14,7 +14,7 @@ func TestInputsProviders(t *testing.T) {
 		ConfigPath: "config.yaml",
 		ConfigErr:  errors.New("GITLAB_TOKEN is required\ngitlab.events must be x"),
 		Docker:     DockerInput{Image: "img", Network: "net", Exec: ex.run},
-		Egress:     EgressInput{Proxy: "http://egress:3128", Allow: []string{"api.anthropic.com"}, Dial: func(context.Context, string) (string, error) { return "", errors.New("dial: refused") }},
+		Egress:     EgressInput{Proxy: "http://egress:3128", Allow: []string{"api.anthropic.com"}, Dial: func(context.Context, string, string) (string, error) { return "", errors.New("dial: refused") }},
 	}
 	r := Run(context.Background(), time.Unix(0, 0), in.Providers()...)
 	got := byID(r)

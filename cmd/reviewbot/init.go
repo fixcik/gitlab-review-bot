@@ -100,6 +100,7 @@ func initDefaults(cfgPath, envPath string) (initwiz.Values, error) {
 	}
 	v.BotToken, v.ServiceToken, v.WebhookSecret = env["GITLAB_TOKEN"], env["GITLAB_SERVICE_TOKEN"], env["GITLAB_WEBHOOK_SECRET"]
 	v.ClaudeOAuth, v.ClaudeAPIKey = env["CLAUDE_CODE_OAUTH_TOKEN"], env["ANTHROPIC_API_KEY"]
+	v.ClaudeBaseURL = env["ANTHROPIC_BASE_URL"]
 	return v, nil
 }
 

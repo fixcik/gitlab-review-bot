@@ -81,6 +81,21 @@
 `CLAUDE_CODE_OAUTH_TOKEN` (через файловый дескриптор), а в docker-режиме в контейнер
 передаются обе и выбирает сам CLI.
 
+Endpoint тоже задаётся через окружение: `ANTHROPIC_BASE_URL` указывает на
+Anthropic-совместимый endpoint вместо `api.anthropic.com` (reverse-proxy или
+маршрутизатор моделей перед Anthropic). Ключ такого endpoint кладётся в
+`ANTHROPIC_API_KEY` — если endpoint переопределён, формат ключа doctor не
+проверяет, а `CLAUDE_CODE_OAUTH_TOKEN` при наличии ключа на endpoint не
+отправляется (без ключа токен подписки уйдёт на endpoint, doctor предупредит).
+`reviewbot init` сохраняет заданные в окружении переменные endpoint в `.env`. Если endpoint обслуживает другие имена моделей, задайте
+`ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_OPUS_MODEL` и
+`ANTHROPIC_DEFAULT_HAIKU_MODEL`: они фиксируют, во что разворачиваются алиасы
+CLI во всех запросах, включая фоновую компакцию длинного ревью. В docker-режиме
+эти переменные передаются в контейнер только при запуске Claude. Host из
+`ANTHROPIC_BASE_URL` должен быть в `sandbox.egress_allow`, а сам адрес в docker-режиме —
+`https` на порту 443 с доменным именем (иное прокси не пропускает) — doctor проверяет
+это вместо `api.anthropic.com` и показывает эффективный endpoint (`claude.endpoint`).
+
 ### `sandbox`
 
 | Ключ | Тип | По умолчанию | Описание |

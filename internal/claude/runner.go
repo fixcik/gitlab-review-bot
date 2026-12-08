@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -59,6 +60,10 @@ const (
 type runner struct {
 	o       Options
 	authEnv []string // names of credential env vars present in the service env
+	// passEnv is what the Claude container forwards by name from the docker
+	// CLI's environment: authEnv, then the endpoint overrides
+	// (core.ClaudeEndpointEnv) that are set. Values never reach the argv.
+	passEnv []string
 	log     *slog.Logger
 	// environ is the service environment (overridable in tests).
 	environ func() []string
@@ -68,6 +73,17 @@ type runner struct {
 	advisorOff atomic.Bool
 	// deepWarned: a failed deep-review call was logged (once per process).
 	deepWarned atomic.Bool
+}
+
+// presentEnv is every name of the list set to a non-empty value in env.
+func presentEnv(env map[string]string, names []string) []string {
+	var out []string
+	for _, name := range names {
+		if env[name] != "" {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // NewRunner validates options and returns a core.Runner.
@@ -88,6 +104,11 @@ func newRunner(o Options, environ func() []string) (*runner, error) {
 	if o.DockerBin == "" {
 		o.DockerBin = "docker"
 	}
+	// An overridden endpoint is a third party: when it has its own key, the
+	// Anthropic subscription token is not handed to it.
+	if e := envMap(environ()); e["ANTHROPIC_BASE_URL"] != "" && e["ANTHROPIC_API_KEY"] != "" {
+		o.HideEnv = slices.Concat(o.HideEnv, []string{"CLAUDE_CODE_OAUTH_TOKEN"})
+	}
 	if len(o.HideEnv) > 0 {
 		base, hide := environ, append([]string(nil), o.HideEnv...)
 		environ = func() []string { return filterEnv(base(), hide) }
@@ -97,11 +118,8 @@ func newRunner(o Options, environ func() []string) (*runner, error) {
 		r.user = fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid())
 	}
 	env := envMap(environ())
-	for _, name := range authEnvNames {
-		if env[name] != "" {
-			r.authEnv = append(r.authEnv, name)
-		}
-	}
+	r.authEnv = presentEnv(env, authEnvNames)
+	r.passEnv = slices.Concat(r.authEnv, presentEnv(env, core.ClaudeEndpointEnv()))
 	if len(r.authEnv) == 0 {
 		return nil, errors.New("claude: neither CLAUDE_CODE_OAUTH_TOKEN nor ANTHROPIC_API_KEY is set")
 	}

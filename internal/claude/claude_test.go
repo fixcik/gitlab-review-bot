@@ -274,6 +274,38 @@ func TestNewRunnerRequiresAuth(t *testing.T) {
 	}
 }
 
+func TestNewRunnerEndpointEnv(t *testing.T) {
+	r, err := newRunner(Options{Mode: "local", ClaudeBin: "/bin/sh"}, func() []string {
+		return []string{
+			"ANTHROPIC_API_KEY=k",
+			"ANTHROPIC_BASE_URL=https://llm.example.com/anthropic",
+			"ANTHROPIC_DEFAULT_HAIKU_MODEL=claude-haiku-5-5",
+			"ANTHROPIC_DEFAULT_SONNET_MODEL=", // empty: not forwarded
+			"GITLAB_TOKEN=glpat-x",
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// passEnv: credentials first, then endpoint overrides; nothing else leaks.
+	if got, want := strings.Join(r.passEnv, ","), "ANTHROPIC_API_KEY,ANTHROPIC_BASE_URL,ANTHROPIC_DEFAULT_HAIKU_MODEL"; got != want {
+		t.Errorf("passEnv = %q, want %q", got, want)
+	}
+	// The names reach `docker run`, the values do not.
+	cmd := r.dockerClaudeCmd(context.Background(), core.RunRequest{}, "n", t.TempDir(), readOnlyDirs{}, nil, nil)
+	argv := strings.Join(cmd.Args, " ")
+	if !strings.Contains(argv, "-e ANTHROPIC_BASE_URL ") || strings.Contains(argv, "llm.example.com") {
+		t.Errorf("docker argv: %s", argv)
+	}
+	r0, err := newRunner(Options{Mode: "local", ClaudeBin: "/bin/sh"}, func() []string { return []string{"CLAUDE_CODE_OAUTH_TOKEN=t"} })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(r0.passEnv, ",") != "CLAUDE_CODE_OAUTH_TOKEN" {
+		t.Errorf("no overrides: passEnv=%v", r0.passEnv)
+	}
+}
+
 // ---------------------------------------------------------------------------
 // Output parsing
 // ---------------------------------------------------------------------------
@@ -955,5 +987,26 @@ echo '`+fakeResult+`'
 	}
 	if !r.deepWarned.Load() {
 		t.Error("the runner must warn once")
+	}
+}
+
+// A custom endpoint with its own key never gets the subscription token, and
+// empty overrides do not reach a local run.
+func TestEndpointOverrideCredentials(t *testing.T) {
+	r, err := newRunner(Options{Mode: "local", ClaudeBin: "/bin/sh"}, func() []string {
+		return []string{"CLAUDE_CODE_OAUTH_TOKEN=oat", "ANTHROPIC_API_KEY=k", "ANTHROPIC_BASE_URL=https://llm.example.com", "ANTHROPIC_DEFAULT_OPUS_MODEL="}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(r.passEnv, ","); got != "ANTHROPIC_API_KEY,ANTHROPIC_BASE_URL" {
+		t.Errorf("passEnv = %q", got)
+	}
+	env := envMap(localClaudeEnv(r.environ()))
+	if _, ok := env["CLAUDE_CODE_OAUTH_TOKEN"]; ok {
+		t.Errorf("subscription token reaches the endpoint: %v", env)
+	}
+	if _, ok := env["ANTHROPIC_DEFAULT_OPUS_MODEL"]; ok || env["ANTHROPIC_BASE_URL"] == "" {
+		t.Errorf("overrides: %v", env)
 	}
 }

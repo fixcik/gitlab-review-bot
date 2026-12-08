@@ -32,8 +32,8 @@ func doctorInputs(path string, cfg *config.Service, validErr error, getenv func(
 			Events: cfg.GitLab.Events, WebhookURL: cfg.GitLab.WebhookURL, WebhookSecret: cfg.GitLab.WebhookSecret,
 		},
 		Docker: doctor.DockerInput{Image: cfg.Sandbox.Image, Network: cfg.Sandbox.Network, GOOS: runtime.GOOS},
-		Egress: doctor.EgressInput{Proxy: cfg.Sandbox.EgressProxy, Allow: cfg.Sandbox.EgressAllow},
-		Claude: doctor.ClaudeInput{OAuthToken: getenv("CLAUDE_CODE_OAUTH_TOKEN"), APIKey: getenv("ANTHROPIC_API_KEY")},
+		Egress: doctor.EgressInput{Proxy: cfg.Sandbox.EgressProxy, Allow: cfg.Sandbox.EgressAllow, BaseURL: getenv("ANTHROPIC_BASE_URL"), Local: cfg.Sandbox.Mode == "local"},
+		Claude: doctor.ClaudeInput{OAuthToken: getenv("CLAUDE_CODE_OAUTH_TOKEN"), APIKey: getenv("ANTHROPIC_API_KEY"), BaseURL: getenv("ANTHROPIC_BASE_URL")},
 	}
 }
 
@@ -110,7 +110,7 @@ func runDoctor(ctx context.Context, args []string, stdout, stderr io.Writer, dep
 // doctorDeps replaces the outside world in tests (nil = the real one).
 type doctorDeps struct {
 	exec doctor.Exec
-	dial func(ctx context.Context, hostport string) (string, error)
+	dial func(ctx context.Context, hostport, target string) (string, error)
 	pull func(ctx context.Context, image string) error
 }
 

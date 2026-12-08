@@ -19,11 +19,26 @@ var serviceSecretEnv = []string{
 // gets them (by name), never setup/exec commands or host-side git.
 var claudeAuthEnv = []string{"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"}
 
+// claudeEndpointEnv are the non-secret Claude endpoint overrides: they point
+// the CLI at an Anthropic-compatible endpoint instead of api.anthropic.com
+// and pin the model IDs the sonnet/opus/haiku aliases resolve to. Not
+// secrets: they may show up in logs and exec environments. Like the
+// credentials, in docker mode they reach only the Claude container.
+var claudeEndpointEnv = []string{
+	"ANTHROPIC_BASE_URL",
+	"ANTHROPIC_DEFAULT_SONNET_MODEL",
+	"ANTHROPIC_DEFAULT_OPUS_MODEL",
+	"ANTHROPIC_DEFAULT_HAIKU_MODEL",
+}
+
 // ServiceSecretEnv returns the names of the service's own secret variables.
 func ServiceSecretEnv() []string { return append([]string(nil), serviceSecretEnv...) }
 
 // ClaudeAuthEnv returns the names of the Claude credential variables.
 func ClaudeAuthEnv() []string { return append([]string(nil), claudeAuthEnv...) }
+
+// ClaudeEndpointEnv returns the names of the endpoint override variables.
+func ClaudeEndpointEnv() []string { return append([]string(nil), claudeEndpointEnv...) }
 
 // SecretEnv returns every secret variable name (Claude credentials first).
 func SecretEnv() []string {

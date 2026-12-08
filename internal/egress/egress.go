@@ -29,6 +29,28 @@ const (
 // DialFunc dials the upstream connection.
 type DialFunc func(ctx context.Context, network, addr string) (net.Conn, error)
 
+// NotInAllowlist is the refusal reason that adding the host to the allowlist
+// cures; the other reasons (port, IP literal) refuse the target regardless.
+const NotInAllowlist = "host not in allowlist"
+
+// Refusal is why a proxy with this allowlist would not tunnel
+// CONNECT host:port; "" means it would.
+func Refusal(allow []string, host, port string) string {
+	return newProxy(allow, nil).refusal(host, port)
+}
+
+func (p *Proxy) refusal(host, port string) string {
+	switch {
+	case !p.AllowedPorts[port]:
+		return "port not allowed"
+	case net.ParseIP(strings.Trim(host, "[]")) != nil:
+		return "IP literals not allowed"
+	case !p.Allowed(host):
+		return NotInAllowlist
+	}
+	return ""
+}
+
 // Proxy is the http.Handler returned by NewProxy.
 type Proxy struct {
 	exact    map[string]bool
@@ -112,16 +134,8 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.deny(w, client, target, "bad target")
 		return
 	}
-	if !p.AllowedPorts[port] {
-		p.deny(w, client, target, "port not allowed")
-		return
-	}
-	if net.ParseIP(strings.Trim(host, "[]")) != nil {
-		p.deny(w, client, target, "IP literals not allowed")
-		return
-	}
-	if !p.Allowed(host) {
-		p.deny(w, client, target, "host not in allowlist")
+	if reason := p.refusal(host, port); reason != "" {
+		p.deny(w, client, target, reason)
 		return
 	}
 

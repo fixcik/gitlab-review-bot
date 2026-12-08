@@ -70,6 +70,8 @@
 | `claude: docker run failed`, `Unable to find image`; проблема `sandbox_image_missing` | нет образа песочницы, а фоновый pull бота не удался | `reviewbot doctor --pull` или `docker compose pull` на хосте (приватный пакет — `docker login ghcr.io`, [deploy.md](deploy.md#образы)), либо `docker compose build` |
 | `network reviewbot-sandbox not found` | не поднята сеть | `docker compose up -d egress` |
 | `claude run aborted after 15m0s` | таймаут `claude.timeout` | увеличьте таймаут, уменьшите `max_diff_bytes`/`max_files` |
+| `401/403` от модели на переопределённом endpoint (`claude.endpoint` в doctor) | endpoint отверг ключ: не тот ключ или его модели не разрешены | проверьте `ANTHROPIC_API_KEY` и разрешённые модели на этом endpoint |
+| `400` от endpoint с именем модели | алиас CLI (`sonnet`/`opus`/`haiku`) развернулся в имя, которого endpoint не знает | задайте `ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_OPUS_MODEL`, `ANTHROPIC_DEFAULT_HAIKU_MODEL` ([configuration.md](configuration.md#claude)) |
 | в транскрипте Claude ошибки соединения, в логе egress `egress denied` / `egress dial failed` | хост не в allowlist или egress не запущен | `docker compose ps egress`, проверьте `sandbox.egress_allow` |
 | `-v` монтирует пустой каталог (бот в compose) | `data_dir` не совпадает с путём на хосте | `data_dir` = `REVIEWBOT_DATA_DIR`, монтирование по одинаковому пути ([deploy.md](deploy.md#всё-в-контейнерах)) |
 

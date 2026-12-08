@@ -50,7 +50,7 @@ try { var t0 = localStorage.getItem("reviewbot-usage-theme"); if (t0 === "light"
   </section>
   {{end}}
 
-  <p class="note">Проверки: GitLab — только чтение (<code>GET</code>), Docker — <code>docker … inspect</code>, egress — <code>CONNECT api.anthropic.com:443</code> через прокси песочницы. Claude — только формат токена: живой вызов платный и делается на первом ревью. Результат хранится минуту, «Обновить» — не чаще раза в 15 секунд. Те же данные: <a href="/setup/data.json">/setup/data.json</a>.</p>
+  <p class="note">Проверки: GitLab — только чтение (<code>GET</code>), Docker — <code>docker … inspect</code>, egress — <code>CONNECT</code> к endpoint Claude (<code>api.anthropic.com:443</code> или <code>ANTHROPIC_BASE_URL</code>) через прокси песочницы. Claude — только формат токена: живой вызов платный и делается на первом ревью. Результат хранится минуту, «Обновить» — не чаще раза в 15 секунд. Те же данные: <a href="/setup/data.json">/setup/data.json</a>.</p>
 </main>
 
 <script nonce="{{.Nonce}}">

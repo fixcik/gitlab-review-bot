@@ -13,7 +13,7 @@ import (
 // dockerClaudeCmd is `docker run` of a review container named name.
 func (r *runner) dockerClaudeCmd(ctx context.Context, req core.RunRequest, name, dir string, ro readOnlyDirs, mcp *mcpSetup, claudeArgs []string) *exec.Cmd {
 	claudeArgs = append(claudeArgs, addDirArgs(ro, true)...) // variadic flag: keep last
-	spec := reviewSpec(r.o, name, dir, r.user, r.authEnv, claudeArgs)
+	spec := reviewSpec(r.o, name, dir, r.user, r.passEnv, claudeArgs)
 	spec.ROMounts = ro.mounts()
 	if mcp != nil {
 		spec.ROMounts = append(spec.ROMounts, *mcp.mount)

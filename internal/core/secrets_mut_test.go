@@ -27,6 +27,12 @@ func TestSecretEnvClassification(t *testing.T) {
 			t.Errorf("IsServiceSecretEnv(%q) = %v", tc.name, got)
 		}
 	}
+	// Endpoint overrides may appear in logs and exec environments.
+	for _, n := range ClaudeEndpointEnv() {
+		if IsSecretEnv(n) {
+			t.Errorf("IsSecretEnv(%q) = true; endpoint overrides are not secrets", n)
+		}
+	}
 }
 
 func TestSecretEnvListsAreCopies(t *testing.T) {
@@ -44,9 +50,14 @@ func TestSecretEnvListsAreCopies(t *testing.T) {
 	s[0] = "PATH"
 	c := ClaudeAuthEnv()
 	c[0] = "HOME"
+	e := ClaudeEndpointEnv()
+	e[0] = "HOME"
 	all[0], all[len(all)-1] = "X", "Y"
 	if !IsServiceSecretEnv("GITLAB_TOKEN") || IsSecretEnv("PATH") || IsSecretEnv("HOME") ||
 		!IsSecretEnv("CLAUDE_CODE_OAUTH_TOKEN") || !IsSecretEnv("MAP_TOKEN") {
 		t.Fatal("shared secret lists were modified through a returned slice")
+	}
+	if ClaudeEndpointEnv()[0] != "ANTHROPIC_BASE_URL" {
+		t.Fatal("shared endpoint list was modified through a returned slice")
 	}
 }

@@ -288,7 +288,9 @@ docker compose up -d
 Сервис `reviewbot` получает весь `.env` (`env_file`, необязательный), а из окружения
 самого `docker compose` по имени (значений в файле нет; незаданные просто не
 передаются): `GITLAB_TOKEN`, `GITLAB_WEBHOOK_SECRET`,
-`GITLAB_SERVICE_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `JIRA_URL`,
+`GITLAB_SERVICE_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, `ANTHROPIC_BASE_URL`,
+`ANTHROPIC_DEFAULT_SONNET_MODEL`, `ANTHROPIC_DEFAULT_OPUS_MODEL`,
+`ANTHROPIC_DEFAULT_HAIKU_MODEL`, `JIRA_URL`,
 `JIRA_TOKEN`, `USAGE_TOKEN`, `DIAG_TOKEN`, `METRICS_TOKEN`, `MAP_TOKEN`, `LOG_LEVEL`, а для трейсинга —
 `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS`, `OTEL_SERVICE_NAME`
 ([features/tracing.md](features/tracing.md)). Устаревшее имя
