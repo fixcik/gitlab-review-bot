@@ -26,8 +26,10 @@ func (r *Reviewer) reviewPreparing(ctx context.Context, rv *reviewRun) (done boo
 	}
 	rv.log.Info("review: gitlab is still preparing the mr, postponed")
 	at := r.env.Now().Add(preparingRetry)
-	// The summary status, not a reply: a command would get one per retry.
-	r.notePostponed(ctx, rv.job, rv.state, rv.knownSummary, at, reasonPreparing)
-	rv.held = reasonPreparing
+	// No reply: a command would get one per retry. The progress thread says
+	// why (once); without it the summary status does.
+	if !r.env.Cfg.Review.ProgressThread {
+		r.notePostponed(ctx, rv.job, rv.state, rv.knownSummary, at, reasonPreparing)
+	}
 	return true, &core.RetryLater{At: at, Reason: reasonPreparing}
 }

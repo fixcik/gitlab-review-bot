@@ -20,9 +20,24 @@ func TestReviewWaitsForAnMRGitLabIsPreparing(t *testing.T) {
 		if !ok || !rl.At.Equal(reviewtest.TestNow.Add(2*time.Minute)) {
 			t.Fatalf("%s: retry %+v", job.Kind, rl)
 		}
+		if len(h.GL.CreatedNotes) != 0 {
+			t.Fatalf("%s: summary written on a retry: %v", job.Kind, h.GL.Notes)
+		}
 		if len(h.Runner.Reqs) != 0 || !strings.Contains(lastBody(oneThread(t, h)), "GitLab ещё не подготовил MR") {
 			t.Fatalf("%s: runs %d, thread %q", job.Kind, len(h.Runner.Reqs), lastBody(oneThread(t, h)))
 		}
+	}
+}
+
+// Without the progress thread the summary note says why.
+func TestPreparingMRWithoutProgressThreadIsNotedInTheSummary(t *testing.T) {
+	h := reviewtest.New(t)
+	h.GL.MR.MergeStatus, h.GL.MR.DiffRefs.BaseSHA, h.GL.MR.CreatedAt = "preparing", "", reviewtest.TestNow
+	if _, ok := core.AsRetryLater(handle(t, h, reviewtest.AutoJob())); !ok {
+		t.Fatal("want a retry")
+	}
+	if len(h.GL.CreatedNotes) != 1 || !strings.Contains(h.GL.Notes[h.GL.CreatedNotes[0]], "GitLab ещё не подготовил MR") {
+		t.Fatalf("notes %v", h.GL.Notes)
 	}
 }
 
