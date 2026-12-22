@@ -114,6 +114,11 @@ func (r *Reviewer) handleReview(ctx context.Context, job core.Job) (err error) {
 		return err
 	}
 
+	// A new MR GitLab has not built yet (preparing.go).
+	if done, err := r.reviewPreparing(ctx, rv); done {
+		return err
+	}
+
 	// 5a. Merge conflict (conflict.go): no Claude run until the author resolves it.
 	if done, err := r.reviewConflict(ctx, rv); done {
 		return err
