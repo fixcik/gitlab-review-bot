@@ -9,6 +9,7 @@ package jobctx
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 
 	"github.com/fixcik/gitlab-review-bot/internal/core"
 	"github.com/fixcik/gitlab-review-bot/internal/meter"
@@ -152,6 +153,25 @@ func WithFreshGitLab(ctx context.Context) context.Context {
 func FreshGitLab(ctx context.Context) bool {
 	fresh, _ := ctx.Value(freshKey{}).(bool)
 	return fresh
+}
+
+// ---------------------------------------------------------------------------
+// The command's answer
+// ---------------------------------------------------------------------------
+
+type replyKey struct{}
+
+// TrackReply returns ctx that records whether the job was answered.
+func TrackReply(ctx context.Context) (context.Context, *atomic.Bool) {
+	answered := &atomic.Bool{}
+	return context.WithValue(ctx, replyKey{}, answered), answered
+}
+
+// Replied records that the job's answer was posted.
+func Replied(ctx context.Context) {
+	if answered, ok := ctx.Value(replyKey{}).(*atomic.Bool); ok {
+		answered.Store(true)
+	}
 }
 
 // ---------------------------------------------------------------------------

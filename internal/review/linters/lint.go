@@ -190,6 +190,9 @@ func (lf *Feature) Publish(ctx context.Context, job core.Job, mr *core.MergeRequ
 	}
 	created, err := lf.pub.Drafts(ctx, job, batch)
 	for i, f := range batched {
+		if !lf.ResultBlocking(f) { // also one GitLab publishes after we stopped looking
+			nonBlocking[f.ID()] = true
+		}
 		if !created[i] || err != nil {
 			lr.Outside = append(lr.Outside, f)
 			if lf.ResultBlocking(f) {
@@ -200,8 +203,6 @@ func (lf *Feature) Publish(ctx context.Context, job core.Job, mr *core.MergeRequ
 		lr.Published = append(lr.Published, f)
 		if lf.ResultBlocking(f) {
 			lr.newBlocking++
-		} else {
-			nonBlocking[f.ID()] = true
 		}
 	}
 	if err == nil {

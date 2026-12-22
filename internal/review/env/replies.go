@@ -44,6 +44,7 @@ func (e *Env) Reply(ctx context.Context, job core.Job, body string) error {
 // markAnswered marks the running queue job answered when job is that job
 // (same MR and note).
 func markAnswered(ctx context.Context, job core.Job) {
+	jobctx.Replied(ctx)
 	s := core.RunStateFrom(ctx)
 	if s == nil {
 		return

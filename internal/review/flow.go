@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 
 	"github.com/fixcik/gitlab-review-bot/internal/config"
 	"github.com/fixcik/gitlab-review-bot/internal/core"
@@ -63,6 +64,8 @@ type reviewRun struct {
 	*analyzers
 	rt reviewRoute
 	ms *mcp.Run // nil without MCP
+	// replied: the job's answer was posted (progress.go).
+	replied *atomic.Bool
 
 	// The Claude run (step 10): prompt inputs, the answer and its
 	// verification.
@@ -94,6 +97,7 @@ type reviewTally struct {
 // steps are referred to across the package ("step 3", "flow step 7a").
 func (r *Reviewer) handleReview(ctx context.Context, job core.Job) (err error) {
 	rv := &reviewRun{job: job, log: r.env.Log.With("mr", job.MRKey(), "kind", job.Kind), manual: job.Kind.Manual()}
+	ctx, rv.replied = jobctx.TrackReply(ctx)
 
 	// The "review not finished" thread (progress.go): whatever the exit, it
 	// is deleted (nothing left to wait for) or left with the reason.

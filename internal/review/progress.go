@@ -189,6 +189,17 @@ func (r *Reviewer) progressEarly(ctx context.Context, job core.Job) {
 	}
 }
 
+// newerQueued reports that an automatic review of another head is queued: the
+// MR's thread waits for that one. Otherwise the queued head is forgotten. The
+// caller holds the MR's lock.
+func (s *progressState) newerQueued(key, head string) bool {
+	if w := s.want[key]; w != "" && head != "" && w != head {
+		return true
+	}
+	delete(s.want, key)
+	return false
+}
+
 // progressClear deletes the thread: there is nothing left to wait for. A
 // thread closed by a person stays. A review of a newer head is queued
 // meanwhile: its thread is this one, so it stays.
@@ -196,11 +207,9 @@ func (r *Reviewer) progressClear(ctx context.Context, rv *reviewRun) {
 	job := rv.job
 	key := job.MRKey()
 	defer r.progress.lock(key)()
-	head := cmpOr(job.HeadSHA, rv.head)
-	if w := r.progress.want[key]; w != "" && head != "" && w != head {
+	if r.progress.newerQueued(key, cmpOr(job.HeadSHA, rv.head)) {
 		return
 	}
-	delete(r.progress.want, key)
 	th, failures := r.progressScan(ctx, job)
 	r.progressDelete(ctx, job, th)
 	r.deleteNotes(ctx, job, failures)
@@ -233,14 +242,19 @@ func (r *Reviewer) deleteNotes(ctx context.Context, job core.Job, ids []int64) {
 }
 
 // progressFailed replaces the thread of a failed review with a plain comment:
-// nothing to close by hand, and the merge is not held. A command is answered
-// already, so it gets no comment, unless it was typed in the thread (the
-// answer goes away with the bot's notes).
-func (r *Reviewer) progressFailed(ctx context.Context, job core.Job, msg string) {
-	defer r.progress.lock(job.MRKey())()
+// nothing to close by hand, and the merge is not held. A command that got its
+// answer gets no comment, unless it was typed in the thread (the answer goes
+// away with the bot's notes). With a newer head queued, the thread is its.
+func (r *Reviewer) progressFailed(ctx context.Context, rv *reviewRun, msg string) {
+	job := rv.job
+	key := job.MRKey()
+	defer r.progress.lock(key)()
+	if r.progress.newerQueued(key, cmpOr(job.HeadSHA, rv.head)) {
+		return
+	}
 	th, failures := r.progressScan(ctx, job)
 	r.progressDelete(ctx, job, th)
-	answered := job.Kind.Manual() && (th == nil || th.id != job.DiscussionID)
+	answered := rv.replied.Load() && (th == nil || th.id != job.DiscussionID)
 	if answered || len(failures) > 0 {
 		return // one comment until a review passes
 	}
@@ -295,7 +309,7 @@ func (r *Reviewer) progressFinish(ctx context.Context, rv *reviewRun, err error)
 			return strings.HasPrefix(last, prefixPostponed) && strings.HasSuffix(last, ": "+reason)
 		})
 	default:
-		r.progressFailed(ctx, rv.job, fmt.Sprintf(msgProgressFailed, failReason(ctx, err), r.env.Mention()))
+		r.progressFailed(ctx, rv, fmt.Sprintf(msgProgressFailed, failReason(ctx, err), r.env.Mention()))
 	}
 }
 

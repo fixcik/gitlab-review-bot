@@ -61,6 +61,9 @@ func (r *Reviewer) publishFindings(ctx context.Context, job core.Job, mr *core.M
 	}
 	created, err := r.pub.Drafts(ctx, job, batch)
 	for i, f := range batched {
+		if !batchBlocking[i] { // also one GitLab publishes after we stopped looking
+			nonBlocking[finding.ID(f.Path, f.Title)] = true
+		}
 		if !created[i] || err != nil {
 			t.outside = append(t.outside, f) // moved to the summary
 			if batchBlocking[i] {
@@ -71,8 +74,6 @@ func (r *Reviewer) publishFindings(ctx context.Context, job core.Job, mr *core.M
 		t.published = append(t.published, f)
 		if batchBlocking[i] {
 			t.newBlocking++
-		} else {
-			nonBlocking[finding.ID(f.Path, f.Title)] = true
 		}
 	}
 	if err == nil {

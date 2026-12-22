@@ -2,6 +2,7 @@ package review_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -438,5 +439,30 @@ func TestProgressThreadWithPersonsReplyIsResolvedOnFailure(t *testing.T) {
 	}
 	if !slices.Contains(h.GL.Resolved, job.DiscussionID) {
 		t.Fatalf("resolved %v", h.GL.Resolved)
+	}
+}
+
+// The thread of a newer queued commit is not taken away by the failure of the
+// older one: it holds the merge until that commit is reviewed.
+func TestProgressThreadKeptWhenOlderCommitFails(t *testing.T) {
+	h := progressHarness(t)
+	queued(h, reviewtest.AutoJob())
+	newer := reviewtest.AutoJob()
+	newer.HeadSHA = "head222222222222"
+	queued(h, newer)
+	h.Runner.Resps = []reviewtest.RunResp{{Err: context.DeadlineExceeded}}
+	_ = handle(t, h, reviewtest.AutoJob())
+	if len(progressThreads(h)) != 1 || len(failureNotes(h)) != 0 {
+		t.Fatalf("threads %d, notes %+v", len(progressThreads(h)), failureNotes(h))
+	}
+}
+
+// A command that failed before it could answer gets the reason as a comment.
+func TestProgressUnansweredCommandFailureGetsComment(t *testing.T) {
+	h := progressHarness(t)
+	h.Deps.Store = &reviewtest.FaultStore{FakeStore: h.St, Faults: reviewtest.Faults{Fail: reviewtest.FailOn(errors.New("db down"), "GetMRState")}}
+	_ = handle(t, h, reviewtest.ManualJob(core.JobReview))
+	if len(failureNotes(h)) != 1 {
+		t.Fatalf("notes %+v", failureNotes(h))
 	}
 }
