@@ -25,7 +25,10 @@ func TestExtractKeys(t *testing.T) {
 		{"lowercase proj-1 is not a key", nil, nil},
 		{"aPROJ-1 PROJ-1b X-1", nil, nil},
 		// Without configured prefixes anything key-shaped matches.
-		{"UTF-8", nil, []string{"UTF-8"}},
+		// Encoding, hash and standard names look like keys but are not tasks.
+		{"UTF-8, UTF-16, SHA-256, RFC-7231 and PROJ-724", nil, []string{"PROJ-724"}},
+		// A project that really uses such a prefix configures it.
+		{"UTF-8", []string{"UTF"}, []string{"UTF-8"}},
 		{"A1-5", nil, []string{"A1-5"}},
 		{"see https://jira.example.com/browse/PROJ-42.", nil, []string{"PROJ-42"}},
 		{"version ISO-8601 is not an issue", []string{"PROJ"}, nil},
