@@ -177,7 +177,10 @@ type Input struct {
 	CompatOn  bool
 	Findings  []Item
 	BlockRule string
-	ms        Tools // the review's MCP (read tools); nil = off
+	// SwitchRule: the review asks for "major" on behaviour changes without a
+	// switch (review.tbd.feature_flags); the verifier must not lower it.
+	SwitchRule bool
+	ms         Tools // the review's MCP (read tools); nil = off
 	// Migrations / Lint: the review's migrations and linter results
 	// (findings they prove are not verified, verify/verify_proven.go); nil =
 	// none.
@@ -227,6 +230,7 @@ func (vf *Feature) BeforePublish(ctx context.Context, job core.Job, eff config.E
 	}
 	in.Compat, in.apiCtx = compatcheck.Candidates(cr, out, threads)
 	in.ms, in.BlockRule, in.CompatOn = ms, prompts.BlockRule(vf.env.Cfg.Review.BlockMinSeverity), cr != nil
+	in.SwitchRule = eff.TBD.Enabled && eff.TBD.FeatureFlags
 	res := vf.runVerification(ctx, job, in)
 	cr.AddVerified(res.compatPublish, res.compatRejected)
 	if vr != nil {

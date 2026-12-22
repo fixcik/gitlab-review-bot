@@ -130,15 +130,6 @@ var (
 	gitlabRefRe = regexp.MustCompile(`(?:^|[\s(\[{,;:'"])(?:[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*)?#[0-9]+\b`)
 )
 
-// notTaskPrefixes are key-like prefixes that are not tasks ("UTF-8",
-// "SHA-256", "RFC-7231"); used when no Jira project keys are configured.
-var notTaskPrefixes = map[string]bool{
-	"UTF": true, "ISO": true, "SHA": true, "MD": true, "AES": true, "RSA": true, "RFC": true, "CVE": true,
-	"CWE": true, "PEP": true, "ECMA": true, "ES": true, "HTTP": true, "TLS": true, "SSL": true, "IPV": true,
-	"X": true, "UTC": true, "GMT": true, "ISBN": true, "WCAG": true, "PSR": true, "JSR": true, "EIP": true,
-	"ERC": true, "BIP": true, "KB": true, "MB": true, "GB": true, "TB": true, "CP": true, "WIN": true,
-}
-
 // findTaskRef looks for a task reference in comment text: a Jira key of
 // the configured projects (any ABC-123 when none are configured), a
 // GitLab issue reference or an issue URL.
@@ -158,8 +149,7 @@ func findTaskRef(text string, projectKeys, keywords []string) taskRef {
 		kw[k] = true
 	}
 	for _, k := range tasklink.ExtractKeys(plain, projectKeys) {
-		pre := tasklink.KeyPrefix(k)
-		if kw[pre] || (len(projectKeys) == 0 && notTaskPrefixes[pre]) {
+		if kw[tasklink.KeyPrefix(k)] {
 			continue
 		}
 		r.keys = append(r.keys, k)
