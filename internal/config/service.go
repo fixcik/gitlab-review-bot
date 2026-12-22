@@ -28,12 +28,6 @@ type Claude struct {
 	// "sonnet"; empty = CLI default.
 	Model   string   `yaml:"model"`
 	Timeout Duration `yaml:"timeout"` // per run
-	// AdvisorModel enables Claude Code's server-side advisor tool for those
-	// runs: Model consults it on hard calls (blocking findings, breaking
-	// changes). Must be at least as capable as Model. Default "opus"; empty
-	// = off. If the account or model does not support the advisor, the bot
-	// logs it once and runs without it.
-	AdvisorModel string `yaml:"advisor_model"`
 	// SearchModel runs the read-only "code-search" subagent (Read, Grep,
 	// Glob) that Model may delegate broad searches to. Default "haiku";
 	// empty = no subagent.
@@ -189,7 +183,7 @@ func Defaults() Service {
 		Listen:  ":8080",
 		DataDir: "./data",
 		Claude: Claude{Timeout: Duration(15 * time.Minute), LightModel: "haiku",
-			Model: "sonnet", AdvisorModel: "opus", SearchModel: "haiku", DeepReviewModel: "opus"},
+			Model: "sonnet", SearchModel: "haiku", DeepReviewModel: "opus"},
 		Sandbox: Sandbox{
 			Mode:        "docker",
 			Image:       "reviewbot-sandbox:latest",

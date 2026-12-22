@@ -131,28 +131,24 @@ func TestRunsGetModelsAndHelpers(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := h.Runner.Reqs[0]
-	if req.Model != "sonnet" || req.Advisor != "opus" || req.SearchModel != "haiku" || req.DeepReviewModel != "opus" {
-		t.Fatalf("models %q %q %q %q", req.Model, req.Advisor, req.SearchModel, req.DeepReviewModel)
+	if req.Model != "sonnet" || req.SearchModel != "haiku" || req.DeepReviewModel != "opus" {
+		t.Fatalf("models %q %q %q", req.Model, req.SearchModel, req.DeepReviewModel)
 	}
-	// The review run must call deep-review on a non-trivial MR; the advisor
-	// stays as a one-line fallback.
+	// The review run must call deep-review on a non-trivial MR.
 	for _, s := range []string{"`code-search` subagent", "you MUST call the `deep-review` subagent with the Task tool exactly once before your final answer",
-		"If it is unavailable or fails, finish without it.", "The advisor tool is a fallback"} {
+		"If it is unavailable or fails, finish without it."} {
 		if !strings.Contains(req.SystemPrompt, s) {
 			t.Errorf("helpers note lacks %q:\n%s", s, req.SystemPrompt)
 		}
 	}
-	if strings.Contains(req.SystemPrompt, "consult the advisor tool once before you finish") {
-		t.Error("the advisor must not be the main second opinion when deep-review is on")
-	}
 
 	h = reviewtest.New(t)
-	h.Cfg.Claude.AdvisorModel, h.Cfg.Claude.SearchModel, h.Cfg.Claude.DeepReviewModel = "", "", ""
+	h.Cfg.Claude.SearchModel, h.Cfg.Claude.DeepReviewModel = "", ""
 	h.Runner.Resps = []reviewtest.RunResp{{Out: reviewtest.MustJSON(t, output.ReviewOutput{Summary: "ok"})}}
 	if err := h.R().Handle(context.Background(), reviewtest.AutoJob()); err != nil {
 		t.Fatal(err)
 	}
-	if req := h.Runner.Reqs[0]; req.Advisor != "" || req.SearchModel != "" || req.DeepReviewModel != "" || strings.Contains(req.SystemPrompt, "## Helpers") {
+	if req := h.Runner.Reqs[0]; req.SearchModel != "" || req.DeepReviewModel != "" || strings.Contains(req.SystemPrompt, "## Helpers") {
 		t.Errorf("helpers must be off: %+v", req.SystemPrompt)
 	}
 }

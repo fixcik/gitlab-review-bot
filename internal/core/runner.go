@@ -56,9 +56,6 @@ type RunRequest struct {
 	// modes pass it via --add-dir. Empty = not available.
 	BaseDir string
 
-	// Advisor enables the server-side advisor tool with this model (claude
-	// --advisor). Ignored with NoTools.
-	Advisor string
 	// SearchModel enables the read-only "code-search" subagent (Read, Grep,
 	// Glob) on this model. Ignored with NoTools.
 	SearchModel string
@@ -192,10 +189,6 @@ type RunResult struct {
 	// (as Claude saw them, deduplicated, in order; capped). Used to report
 	// which team skills were consulted.
 	ReadFiles []string
-	// AdvisorDropped: the request asked for the advisor (RunRequest.Advisor)
-	// but the run went without it (the account or model does not support
-	// it). Reported as a verification problem.
-	AdvisorDropped bool
 	// DeepReviewError: the run asked the deep-review subagent and that call
 	// failed (the run finished without the second opinion); the error text
 	// of the first failed call, capped. "" = no failure.

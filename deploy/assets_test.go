@@ -702,3 +702,23 @@ func TestChecker(t *testing.T) {
 		}
 	}
 }
+
+// The model aliases resolve inside the CLI: the bench image must pin the
+// same version as the sandbox, or it measures other models.
+func TestClaudeCodeVersionPinsMatch(t *testing.T) {
+	re := regexp.MustCompile(`(?m)^ARG CLAUDE_CODE_VERSION=(\d+\.\d+\.\d+)$`)
+	pin := func(path string) string {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := re.FindSubmatch(b)
+		if m == nil {
+			t.Fatalf("%s: no pinned CLAUDE_CODE_VERSION", path)
+		}
+		return string(m[1])
+	}
+	if s, b := pin("../Dockerfile.sandbox"), pin("../bench/Dockerfile"); s != b {
+		t.Errorf("sandbox pins %s, bench pins %s", s, b)
+	}
+}

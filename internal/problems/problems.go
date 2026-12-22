@@ -30,7 +30,6 @@ const (
 	CoverageMissing    Kind = "coverage_missing"
 	ContextUnavailable Kind = "context_unavailable"
 	JiraFailed         Kind = "jira_failed"
-	AdvisorUnavailable Kind = "advisor_unavailable"
 	// DescriptionSummaryFailed: the summary block could not be written into
 	// the MR description (no right, GitLab error).
 	DescriptionSummaryFailed Kind = "description_summary_failed"
@@ -122,8 +121,6 @@ var kinds = []KindInfo{
 		Hint: "Проверьте путь в `context.related`, доступ бота к проекту (Reporter) и `review.context.max_repo_mb`."},
 	{Kind: JiraFailed, Title: "Задача Jira не получена", Action: "Проверьте доступ бота к Jira", Severity: SevInfo, Impact: ImpactPartial,
 		Hint: "Проверьте ключ задачи в MR, токен `JIRA_TOKEN` и права его пользователя на проект Jira."},
-	{Kind: AdvisorUnavailable, Title: "Советник (advisor) недоступен", Action: "Смените модель советника или выключите его", Severity: SevInfo, Impact: ImpactNone,
-		Hint: "Аккаунт или модель не поддерживают advisor: смените `claude.advisor_model` или оставьте его пустым; ревью идёт без советника."},
 	{Kind: DeepReviewUnavailable, Title: "Второе мнение (deep-review) не получено", Action: "Смените модель deep-review или выключите его", Severity: SevInfo, Impact: ImpactNone,
 		Hint: "Вызов сабагента `deep-review` завершился ошибкой (модель недоступна аккаунту, перегрузка, лимит): ревью закончено без второго мнения. Если повторяется — смените `claude.deep_review_model` или оставьте его пустым."},
 	{Kind: DescriptionSummaryFailed, Title: "Саммари в описании MR не записано", Action: "Дайте боту право менять описание или выключите саммари", Severity: SevInfo, Impact: ImpactNone,
@@ -198,9 +195,19 @@ func Info(k Kind) (KindInfo, bool) {
 	return i, ok
 }
 
-// InfoOf is Info with a neutral fallback for unknown kinds (old rows).
+// retiredKinds are no longer recorded but may still be in the store.
+var retiredKinds = map[Kind]KindInfo{
+	"advisor_unavailable": {Kind: "advisor_unavailable", Title: "Советник (advisor) недоступен",
+		Action: "Ничего не нужно: советник убран из бота", Severity: SevInfo, Impact: ImpactNone},
+}
+
+// InfoOf is Info with a fallback for kinds it does not know (old rows):
+// retired ones keep their title and impact, the rest get a neutral one.
 func InfoOf(k Kind) KindInfo {
 	if i, ok := byKind[k]; ok {
+		return i
+	}
+	if i, ok := retiredKinds[k]; ok {
 		return i
 	}
 	return KindInfo{Kind: k, Title: string(k), Action: string(k), Severity: SevInfo, Impact: ImpactPartial}

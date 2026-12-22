@@ -12,7 +12,7 @@ package review
 //   - In a bot finding thread: only that finding.
 //
 // Nothing open -> reply, no booking and no Claude run. Otherwise one small
-// Claude run (claude.model, no advisor or search subagent, read-only
+// Claude run (claude.model, no search subagent, read-only
 // Read/Grep/Glob plus the context repositories) answers fixed / still_open
 // per finding; fixed ones go through publish.MarkFixed (the same reply, resolve with
 // the service token and Reporter fallback as in a review) and their outcome
@@ -268,7 +268,7 @@ func (r *Reviewer) handleCheck(ctx context.Context, job core.Job) error {
 	err = r.env.RunStructured(ctx, job, core.RunRequest{
 		Dir: co.Dir(), Prompt: prompt, SystemPrompt: sys, BaseDir: bs.Dir,
 		JSONSchema: checkSchema,
-		// claude.model only: no advisor and no search subagent (cheap).
+		// claude.model only: no search subagent (cheap).
 		Model: r.env.Cfg.Claude.Model, Timeout: r.env.Cfg.Claude.Timeout.D(),
 		ContextDirs: rc.Dirs,
 	}, func(s string) error {

@@ -100,11 +100,6 @@ func buildClaudeArgsScoped(req core.RunRequest, scope readScope) []string {
 	if agents {
 		args = append(args, "--agents", agentsJSON(req))
 	}
-	if req.Advisor != "" && !req.NoTools {
-		// Server-side advisor tool (Claude Code 2.1.x: --advisor <model>,
-		// setting advisorModel); the model calls it on hard decisions.
-		args = append(args, "--advisor", req.Advisor)
-	}
 	if req.SystemPrompt != "" {
 		args = append(args, "--append-system-prompt", req.SystemPrompt)
 	}
@@ -268,6 +263,7 @@ func reviewSpec(o Options, name, hostDir, user string, passEnv []string, claudeA
 			"no_proxy=localhost,127.0.0.1",
 			"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
 			"DISABLE_AUTOUPDATER=1",
+			noBackgroundTasks,
 			"DISABLE_TELEMETRY=1",
 			"DISABLE_ERROR_REPORTING=1",
 		},
@@ -327,6 +323,10 @@ func scrubEnv(env []string) []string {
 	return out
 }
 
+// noBackgroundTasks keeps subagents in the foreground: the stream capture
+// reads their outcome from the Task tool_result (DeepReviewError).
+const noBackgroundTasks = "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1"
+
 // localClaudeEnv is the environment for a local-mode claude run: the
 // service env minus the GitLab and Jira secrets.
 func localClaudeEnv(env []string) []string {
@@ -339,7 +339,7 @@ func localClaudeEnv(env []string) []string {
 		}
 		out = append(out, kv)
 	}
-	return append(out, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "DISABLE_AUTOUPDATER=1")
+	return append(out, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "DISABLE_AUTOUPDATER=1", noBackgroundTasks)
 }
 
 // toolSet is the built-in tool list for a run. Text-only runs (NoTools) get

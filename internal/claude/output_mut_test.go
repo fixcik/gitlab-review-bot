@@ -3,66 +3,12 @@ package claude
 import (
 	"context"
 	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/fixcik/gitlab-review-bot/internal/core"
 )
-
-// The advisor fallback (retry once without --advisor, then never use it
-// again) is only for advisor refusals of runs that asked for the advisor.
-func TestAdvisorFallbackOnlyForAdvisorErrors(t *testing.T) {
-	bin := t.TempDir()
-	claudeBin := writeScript(t, bin, "claude", `
-echo x >> calls.txt
-cat > /dev/null
-echo "{\"type\":\"result\",\"subtype\":\"error_during_execution\",\"is_error\":true,\"result\":\"$(cat msg.txt)\"}"
-exit 1
-`)
-	r, err := newRunner(Options{Mode: "local", ClaudeBin: claudeBin}, func() []string {
-		return []string{"PATH=" + os.Getenv("PATH"), "ANTHROPIC_API_KEY=k"}
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, tc := range []struct {
-		name, msg, advisor string
-	}{
-		{"other failure with advisor", "boom", "opus"},
-		{"advisor text without advisor", "the advisor tool is not available", ""},
-	} {
-		work := t.TempDir()
-		os.WriteFile(filepath.Join(work, "msg.txt"), []byte(tc.msg), 0o644)
-		_, err := r.Run(context.Background(), core.RunRequest{Dir: work, Prompt: "hi", Advisor: tc.advisor})
-		if err == nil {
-			t.Fatalf("%s: want error", tc.name)
-		}
-		b, _ := os.ReadFile(filepath.Join(work, "calls.txt"))
-		if n := strings.Count(string(b), "x"); n != 1 || r.advisorOff.Load() {
-			t.Fatalf("%s: calls %d, advisorOff %v", tc.name, n, r.advisorOff.Load())
-		}
-	}
-}
-
-func TestIsAdvisorErrorIgnoresCancellation(t *testing.T) {
-	for _, err := range []error{
-		fmt.Errorf("advisor run aborted: %w", context.Canceled),
-		fmt.Errorf("advisor run aborted: %w", context.DeadlineExceeded),
-		&core.FailedRun{Err: &core.ErrClaudeRateLimited{Message: "advisor usage limit reached"}},
-		nil,
-	} {
-		if isAdvisorError(err) {
-			t.Errorf("isAdvisorError(%v) = true", err)
-		}
-	}
-	if !isAdvisorError(errors.New("claude run failed: The configured advisor model is not compatible")) {
-		t.Error("advisor refusal not recognized")
-	}
-}
 
 // An error result keeps its own text; the errors list is only a fallback.
 func TestErrorResultMessage(t *testing.T) {

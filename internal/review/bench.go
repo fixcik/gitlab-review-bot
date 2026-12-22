@@ -13,7 +13,7 @@ import (
 // BenchOptions are the experiments of `reviewbot bench` (RB_CONFIG_DEPTH,
 // RB_CONFIG_RECALL).
 type BenchOptions struct {
-	// Deep adds the production helpers: code-search, deep-review and the advisor.
+	// Deep adds the production helpers: code-search and deep-review.
 	Deep bool
 	// Recall asks for every real defect, including minor and nit, not only the
 	// ones the model is sure about.
@@ -233,8 +233,8 @@ func BenchRequest(dir, title, body, base, head, diff string, files []string, tim
 		req.Prompt += extra + "\n\nAnswer with the JSON object only.\n"
 	}
 	if opt.Deep {
-		req.Advisor, req.SearchModel, req.DeepReviewModel = "opus", "haiku", "opus"
-		req.SystemPrompt += env.ModelsNote(true, true, true)
+		req.SearchModel, req.DeepReviewModel = "haiku", "opus"
+		req.SystemPrompt += env.ModelsNote(true, true)
 	}
 	return req, nil
 }

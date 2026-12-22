@@ -27,9 +27,9 @@ func SameCachedPrefix(t *testing.T, kind string, a, b core.RunRequest) {
 	if x, y := strings.Join(claude.AllowedTools(a), "\n"), strings.Join(claude.AllowedTools(b), "\n"); x != y {
 		t.Errorf("%s: allowed tools differ:\n%s\n---\n%s", kind, x, y)
 	}
-	if a.Model != b.Model || a.Advisor != b.Advisor || a.SearchModel != b.SearchModel || a.DeepReviewModel != b.DeepReviewModel || a.NoTools != b.NoTools {
-		t.Errorf("%s: models / tool set differ: %q %q %q %q %v vs %q %q %q %q %v", kind, a.Model, a.Advisor, a.SearchModel, a.DeepReviewModel, a.NoTools,
-			b.Model, b.Advisor, b.SearchModel, b.DeepReviewModel, b.NoTools)
+	if a.Model != b.Model || a.SearchModel != b.SearchModel || a.DeepReviewModel != b.DeepReviewModel || a.NoTools != b.NoTools {
+		t.Errorf("%s: models / tool set differ: %q %q %q %v vs %q %q %q %v", kind, a.Model, a.SearchModel, a.DeepReviewModel, a.NoTools,
+			b.Model, b.SearchModel, b.DeepReviewModel, b.NoTools)
 	}
 	if a.Prompt == b.Prompt {
 		t.Errorf("%s: the user prompts must differ (different MRs)", kind)

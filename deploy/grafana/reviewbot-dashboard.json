@@ -1367,7 +1367,7 @@
     {
       "type": "timeseries",
       "title": "Токены по моделям",
-      "description": "Токены в час по модели (claude.model, советник claude.advisor_model, поисковый субагент). Рост доли Opus — советник используется чаще.",
+      "description": "Токены в час по модели (claude.model, сабагенты deep-review и code-search). Рост доли Opus — чаще вызывается deep-review или тяжёлый маршрут.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -1651,71 +1651,6 @@
         "h": 8,
         "w": 6,
         "x": 12,
-        "y": 46
-      }
-    },
-    {
-      "type": "timeseries",
-      "title": "Советник недоступен",
-      "description": "Проблема advisor_unavailable за скользящий час: аккаунт или модель не поддерживают советника (claude.advisor_model), бот работает без него. Подробности — /problems?kind=advisor_unavailable.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sum(increase(reviewbot_problems_total{kind=\"advisor_unavailable\",job=~\"$job\",instance=~\"$instance\"}[1h]))",
-          "legendFormat": "advisor_unavailable",
-          "refId": "A",
-          "range": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "drawStyle": "line",
-            "lineWidth": 1,
-            "fillOpacity": 10,
-            "showPoints": "never",
-            "spanNulls": false,
-            "axisSoftMin": 0,
-            "stacking": {
-              "mode": "none",
-              "group": "A"
-            }
-          },
-          "color": {
-            "mode": "palette-classic"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "showLegend": true,
-          "calcs": [
-            "mean",
-            "max",
-            "lastNotNull"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "id": 24,
-      "gridPos": {
-        "h": 8,
-        "w": 6,
-        "x": 18,
         "y": 46
       }
     },
@@ -3924,7 +3859,7 @@
     {
       "type": "timeseries",
       "title": "Маршруты ревью",
-      "description": "Ревью по маршруту модели (review.routing): light — диапазон с низким риском (только docs/тесты/конфиги, мало строк, без сигналов риска) ревьюит лёгкая модель без советника и MCP; normal — claude.model. Пунктир — доля light. За скользящий час.",
+      "description": "Ревью по маршруту модели (review.routing): light — диапазон с низким риском (только docs/тесты/конфиги, мало строк, без сигналов риска) ревьюит лёгкая модель без MCP; normal — claude.model. Пунктир — доля light. За скользящий час.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"

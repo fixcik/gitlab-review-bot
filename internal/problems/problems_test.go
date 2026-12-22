@@ -84,7 +84,7 @@ func TestKinds(t *testing.T) {
 			t.Errorf("steps for an unknown kind %s", k)
 		}
 	}
-	if len(seen) != 28 {
+	if len(seen) != 27 {
 		t.Errorf("kinds: %d", len(seen))
 	}
 	if got := strings.Join(ModelNames(), ","); got != "tool_failed,missing_dependency,no_access,too_large,config_unclear,other" {
@@ -520,5 +520,18 @@ func TestServiceRecordAndResolveOutsideAJob(t *testing.T) {
 	New(Options{}).ResolveOutside(context.Background(), SandboxImageMissing, "", "x")
 	if info := InfoOf(SandboxImageMissing); info.Impact != ImpactBreaks || info.Severity != SevError || !strings.Contains(info.Hint, "docker compose pull") {
 		t.Fatalf("kind %+v", info)
+	}
+}
+
+// Rows recorded before the advisor was removed stay in the store until
+// retention prunes them: they keep a readable title and do not count as a
+// review that missed something.
+func TestRetiredKindStaysHarmless(t *testing.T) {
+	i := InfoOf("advisor_unavailable")
+	if i.Impact != ImpactNone || i.Severity != SevInfo || i.Title == "advisor_unavailable" {
+		t.Errorf("info %+v", i)
+	}
+	if _, ok := Info("advisor_unavailable"); ok {
+		t.Error("a retired kind is not a current one")
 	}
 }

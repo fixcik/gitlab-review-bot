@@ -16,7 +16,7 @@ const (
 	// ImpactPartial: the review ran, but did not check everything.
 	ImpactPartial Impact = "partial"
 	// ImpactNone: the review itself is not affected (labels, reactions,
-	// the advisor, the system map).
+	// the system map).
 	ImpactNone Impact = "none"
 )
 
@@ -148,11 +148,6 @@ var kindSteps = map[Kind][]Step{
 	DescriptionSummaryFailed: {
 		{Text: "Бот пишет саммари в описание MR от своего токена, а при 403 — от служебного. Дайте право менять описание (роль Developer) или задайте служебный токен `GITLAB_SERVICE_TOKEN`."},
 		{Text: "Или выключите саммари в описании:", Snippet: serviceSnip("review:\n  description_summary: false", false)},
-	},
-	AdvisorUnavailable: {
-		{Text: "Аккаунт или модель не поддерживают советника: укажите другую модель или выключите его пустой строкой:",
-			Snippet: serviceSnip("claude:\n  advisor_model: \"\"", false)},
-		{Text: "Ревью при этом идёт, только без советника."},
 	},
 	SysmapFailed: {
 		{Text: "Причина — в теме проблемы; что уже есть на карте — на /map."},

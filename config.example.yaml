@@ -52,9 +52,6 @@ gitlab:
 
 claude:
   model: "sonnet"           # ревью, ответы, перепроверка совместимости; пусто = по умолчанию в Claude Code
-  # Советник (advisor tool): основная модель советуется с ним в сложных случаях
-  # (блокирующее замечание, breaking change). Пусто = без советника.
-  advisor_model: "opus"
   # Сабагент code-search (Read/Grep/Glob) для широкого поиска по коду. Пусто = без него.
   search_model: "haiku"
   timeout: "15m"            # на один запуск

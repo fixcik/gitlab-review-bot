@@ -825,14 +825,11 @@ func argValue(args []string, flag string) (string, bool) {
 	return "", false
 }
 
-func TestAdvisorAndSearchArgs(t *testing.T) {
-	args := buildClaudeArgs(core.RunRequest{Model: "sonnet", Advisor: "opus", SearchModel: "haiku"})
+func TestSearchAgentArgs(t *testing.T) {
+	args := buildClaudeArgs(core.RunRequest{Model: "sonnet", SearchModel: "haiku"})
 	joined := strings.Join(args, " ")
 	if v, _ := argValue(args, "--tools"); v != "Read,Grep,Glob,Task" {
 		t.Errorf("--tools %q", v)
-	}
-	if v, _ := argValue(args, "--advisor"); v != "opus" {
-		t.Errorf("--advisor %q", v)
 	}
 	if !strings.Contains(joined, "--allowedTools Read(//work/**) Task(code-search) --disallowedTools") {
 		t.Errorf("allowlist: %s", joined)
@@ -859,9 +856,9 @@ func TestAdvisorAndSearchArgs(t *testing.T) {
 	}
 
 	// Off when empty, and never for tool-less runs.
-	for _, req := range []core.RunRequest{{}, {NoTools: true, Advisor: "opus", SearchModel: "haiku"}} {
+	for _, req := range []core.RunRequest{{}, {NoTools: true, SearchModel: "haiku"}} {
 		args := strings.Join(buildClaudeArgs(req), " ")
-		if strings.Contains(args, "--advisor") || strings.Contains(args, "--agents") || strings.Contains(args, "Task") {
+		if strings.Contains(args, "--agents") || strings.Contains(args, "Task") {
 			t.Errorf("unexpected helpers for %+v: %s", req, args)
 		}
 	}
@@ -914,50 +911,6 @@ func TestDeepReviewAgentArgs(t *testing.T) {
 	}
 	if args := strings.Join(buildClaudeArgs(core.RunRequest{NoTools: true, DeepReviewModel: "opus"}), " "); strings.Contains(args, "deep-review") || strings.Contains(args, "Task") {
 		t.Errorf("tool-less run: %s", args)
-	}
-}
-
-func TestAdvisorFallback(t *testing.T) {
-	bin := t.TempDir()
-	// Fails while --advisor is present, succeeds without it; counts calls.
-	claudeBin := writeScript(t, bin, "claude", `
-echo x >> calls.txt
-cat > /dev/null
-case "$*" in
-  *--advisor*) echo '{"type":"result","subtype":"error_during_execution","is_error":true,"result":"API Error: 400 Error: The model \"claude-sonnet\" does not support the advisor tool."}'; exit 1 ;;
-esac
-echo '`+fakeResult+`'
-`)
-	work := t.TempDir()
-	r, err := newRunner(Options{Mode: "local", ClaudeBin: claudeBin}, func() []string {
-		return []string{"PATH=" + os.Getenv("PATH"), "ANTHROPIC_API_KEY=k"}
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	calls := func() int {
-		b, _ := os.ReadFile(filepath.Join(work, "calls.txt"))
-		return strings.Count(string(b), "x")
-	}
-	req := core.RunRequest{Dir: work, Prompt: "hi", JSONSchema: "{}", Advisor: "opus"}
-	if res, err := r.Run(context.Background(), req); err != nil || res.Output != `{"summary":"ok"}` || !res.AdvisorDropped {
-		t.Fatalf("run: %v %+v", err, res)
-	}
-	if calls() != 2 || !r.advisorOff.Load() {
-		t.Fatalf("calls %d, advisorOff %v", calls(), r.advisorOff.Load())
-	}
-	// Remembered: the next run goes straight without the advisor (and says
-	// so: a verification problem for the reviewer).
-	if res, err := r.Run(context.Background(), req); err != nil || calls() != 3 || !res.AdvisorDropped {
-		t.Fatalf("second run: %v, calls %d, %+v", err, calls(), res)
-	}
-	// A run that did not ask for the advisor never reports it dropped.
-	if res, err := r.Run(context.Background(), core.RunRequest{Dir: work, Prompt: "hi", JSONSchema: "{}"}); err != nil || res.AdvisorDropped || res.MCPDropped {
-		t.Fatalf("plain run: %v %+v", err, res)
-	}
-	// Other failures are not retried.
-	if isAdvisorError(errors.New("claude run failed: overloaded")) || isAdvisorError(&core.ErrClaudeRateLimited{Message: "advisor"}) {
-		t.Error("only advisor errors trigger the fallback")
 	}
 }
 

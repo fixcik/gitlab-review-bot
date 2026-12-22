@@ -41,9 +41,9 @@ func TestLightRouteDocsOnly(t *testing.T) {
 	if req.MCP != nil || strings.Contains(req.SystemPrompt, "submit_finding") {
 		t.Fatalf("light run got MCP: %+v", req.MCP)
 	}
-	if req.Model != "haiku" || req.Advisor != "" || req.SearchModel != "haiku" || req.DeepReviewModel != "" ||
-		strings.Contains(req.SystemPrompt, "advisor tool") || strings.Contains(req.SystemPrompt, "deep-review") {
-		t.Fatalf("light run: model %q advisor %q search %q", req.Model, req.Advisor, req.SearchModel)
+	if req.Model != "haiku" || req.SearchModel != "haiku" || req.DeepReviewModel != "" ||
+		strings.Contains(req.SystemPrompt, "deep-review") {
+		t.Fatalf("light run: model %q search %q", req.Model, req.SearchModel)
 	}
 	if len(*routes) != 1 || (*routes)[0] != review.RouteLight {
 		t.Fatalf("routes %v", *routes)
@@ -64,9 +64,9 @@ func TestLightRouteCriticalStillVerifiedWithNormalModel(t *testing.T) {
 	if len(h.Runner.Reqs) != 2 {
 		t.Fatalf("runs %d, want review + verification", len(h.Runner.Reqs))
 	}
-	// Verification is not the review: no deep-review, the advisor note as before.
-	if v := h.Runner.Reqs[1]; v.Model != "sonnet" || v.Advisor != "opus" || v.DeepReviewModel != "" || strings.Contains(v.SystemPrompt, "deep-review") {
-		t.Fatalf("verification on the light route: model %q advisor %q", v.Model, v.Advisor)
+	// Verification is not the review: no deep-review, the normal model.
+	if v := h.Runner.Reqs[1]; v.Model != "sonnet" || v.DeepReviewModel != "" || strings.Contains(v.SystemPrompt, "deep-review") {
+		t.Fatalf("verification on the light route: model %q", v.Model)
 	}
 }
 
@@ -82,8 +82,8 @@ func TestNormalRouteForCodeAndRoutingOff(t *testing.T) {
 			t.Fatal(err)
 		}
 		req := h.Runner.Reqs[0]
-		if req.Model != "sonnet" || req.Advisor != "opus" || req.MCP == nil {
-			t.Fatalf("off=%v: model %q advisor %q mcp %v", off, req.Model, req.Advisor, req.MCP)
+		if req.Model != "sonnet" || req.MCP == nil {
+			t.Fatalf("off=%v: model %q mcp %v", off, req.Model, req.MCP)
 		}
 		if len(routes) != 1 || routes[0] != review.RouteNormal {
 			t.Fatalf("off=%v: routes %v", off, routes)
@@ -130,7 +130,7 @@ func TestRouteRepoCannotChangeModel(t *testing.T) {
 	}
 }
 
-// The heavy route reviews with heavy_model, without the advisor and the
+// The heavy route reviews with heavy_model, without the
 // deep-review subagent (the search subagent and MCP stay), and is counted
 // as "heavy".
 func TestHeavyRoute(t *testing.T) {
@@ -144,10 +144,10 @@ func TestHeavyRoute(t *testing.T) {
 		t.Fatal(err)
 	}
 	req := h.Runner.Reqs[0]
-	if req.Model != "opus" || req.Advisor != "" || req.DeepReviewModel != "" || req.SearchModel != "haiku" || req.MCP == nil {
-		t.Fatalf("heavy run: model %q advisor %q deep %q search %q mcp %v", req.Model, req.Advisor, req.DeepReviewModel, req.SearchModel, req.MCP != nil)
+	if req.Model != "opus" || req.DeepReviewModel != "" || req.SearchModel != "haiku" || req.MCP == nil {
+		t.Fatalf("heavy run: model %q deep %q search %q mcp %v", req.Model, req.DeepReviewModel, req.SearchModel, req.MCP != nil)
 	}
-	if strings.Contains(req.SystemPrompt, "deep-review") || strings.Contains(req.SystemPrompt, "advisor tool") || !strings.Contains(req.SystemPrompt, "`code-search` subagent") {
+	if strings.Contains(req.SystemPrompt, "deep-review") || !strings.Contains(req.SystemPrompt, "`code-search` subagent") {
 		t.Errorf("heavy helpers note:\n%s", req.SystemPrompt)
 	}
 	if len(routes) != 1 || routes[0] != review.RouteHeavy {

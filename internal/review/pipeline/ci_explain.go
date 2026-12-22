@@ -253,7 +253,7 @@ func (pf *Feature) explainCI(ctx context.Context, job core.Job, in ciExplainInpu
 	err = pf.env.RunStructured(ctx, job, core.RunRequest{
 		Dir: in.dir, Prompt: prompt, SystemPrompt: sys, BaseDir: in.base.HostDir(),
 		JSONSchema: ciSchema(in.targets != nil),
-		// The light model, no advisor and no search subagent (cheap).
+		// The light model, no search subagent (cheap).
 		Model: pf.env.Cfg.CIExplainModel(), Timeout: pf.env.Cfg.Claude.Timeout.D(),
 	}, func(s string) error {
 		e, err := parseCIExplanation(s, jobs, cands)
