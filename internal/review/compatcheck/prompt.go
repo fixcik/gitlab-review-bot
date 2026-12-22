@@ -57,6 +57,11 @@ const compatSchema = `{
   }
 }`
 
+// ResponseAdditionsRule is the model's side of the warning level the oasdiff
+// check gives the same changes (compat/parse.go). HTTP responses only: a new
+// value in an event or a database still breaks the previous version.
+const ResponseAdditionsRule = `A new enum value or oneOf variant in an HTTP API response is not breaking by itself: clients have to skip values they do not know. It is breaking only when you can point to a consumer that fails on an unknown value.`
+
 // SystemRules is appended to the review system prompt when the check
 // is on.
 const SystemRules = `
@@ -65,7 +70,7 @@ Backward compatibility (trunk-based development):
 - The team merges to trunk continuously and deploys with rolling updates: the PREVIOUS and the NEW version of this service run side by side, talk to the same clients, queues and databases, and either may be rolled back. A change must therefore be compatible in BOTH directions.
 - Fill "compatibility.breaking" with every concrete backward-incompatible change in the reviewed range. EVERY item you report BLOCKS THE MERGE, so report only real incompatibilities you can point to in the diff, with the exact consumer-visible effect. Do not report internal refactors that keep every external contract, new optional fields, new endpoints, or changes behind a feature flag that is off.
 - What counts as breaking:
-  * API contracts (REST with or without OpenAPI, gRPC/proto, GraphQL): removed or renamed endpoints, methods, fields, enum values or parameters; changed types; an optional request field or parameter becoming required; a response field removed or becoming optional/nullable when clients rely on it; narrower accepted values or stricter validation; changed status codes, error format or semantics; changed defaults that clients rely on.
+  * API contracts (REST with or without OpenAPI, gRPC/proto, GraphQL): removed or renamed endpoints, methods, fields, enum values or parameters; changed types; an optional request field or parameter becoming required; a response field removed or becoming optional/nullable when clients rely on it; narrower accepted values or stricter validation; changed status codes, error format or semantics; changed defaults that clients rely on. ` + ResponseAdditionsRule + `
   * Events / messages (Kafka, queues, webhooks, ...): payload changes that consumers on the previous version cannot read, or that break producers on the previous version (renamed/removed fields, type changes, new required fields, changed topic/routing or serialization format).
   * Database migrations that do not follow expand/contract: DROP or RENAME of a column/table that the previous code version still uses, NOT NULL without a default on an existing table, type narrowing, new unique constraints the old code may violate, data rewrites the old code cannot read. The safe path is expand (add, dual-write, backfill) -> switch reads -> contract in a LATER release.
   * Configuration: removed or renamed environment variables, flags or settings that the previous version or existing deployments depend on, or changed meaning of an existing setting.

@@ -1077,7 +1077,8 @@ changes block the merge and are shown explicitly.
   - `oasdiff changelog --fail-on ERR --format json --lang ru|en
     --allow-external-refs=false|true [--auto-upgrade] old/<p> new/<p>`; exit
     0/1; JSON array of changes (same items and fingerprints as `oasdiff
-    breaking`, plus INFO): `level` 3=ERR (published) / 2=WARN (summary only)
+    breaking`, plus INFO): `level` 3=ERR (published) / 2=WARN (summary only; a new enum value or `oneOf`
+    variant in a response is lowered from ERR to WARN)
     / 1=INFO (API summary only), `revisionSource.line` -> anchor;
     101/102/103/123 -> "проверка не выполнена". `--lang` = repo language
     (ru, else en). `--auto-upgrade` only when the sides declare different

@@ -18,8 +18,8 @@ func TestVerifyKnowsTheSwitchRule(t *testing.T) {
 		h, _ := reviewtest.VerifyHarness(t)
 		h.Cfg.Review.TBD.FeatureFlags = on
 		h.Runner.Resps = []reviewtest.RunResp{
-			{Out: reviewtest.MustJSON(t, output.ReviewOutput{Summary: "s", Findings: []output.Finding{reviewtest.VfRace}})},
-			{Out: reviewtest.MustJSON(t, verify.Output{Findings: []verify.FindingVerdict{{ID: "F1", Verdict: "confirm", Reason: "да"}}})},
+			{Out: reviewtest.ReviewOut(t, []output.Finding{reviewtest.VfRace}, nil)},
+			{Out: reviewtest.VerdictsOut(t, verify.FindingVerdict{ID: "F1", Verdict: "confirm", Reason: "да"})},
 		}
 		if err := h.R().Handle(context.Background(), reviewtest.AutoJob()); err != nil {
 			t.Fatal(err)

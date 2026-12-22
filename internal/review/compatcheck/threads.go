@@ -113,6 +113,12 @@ func (cf *Feature) ResolveFixed(ctx context.Context, job core.Job, cr *Run, out 
 	for _, it := range cr.Items {
 		current[it.ID] = true
 	}
+	warned := map[string]bool{}
+	if cr.Res != nil {
+		for _, w := range cr.Res.Warnings {
+			warned[w.ID()] = true
+		}
+	}
 	claudeFixed := map[string]string{}
 	if out.Compatibility != nil {
 		for _, x := range out.Compatibility.Resolved {
@@ -136,6 +142,9 @@ func (cf *Feature) ResolveFixed(ctx context.Context, job core.Job, cr *Run, out 
 		default:
 			if cr.Res != nil && cr.Err == nil && cr.Res.SourceOK(oc.Source) && !current[id] {
 				fixed, comment = true, "проверка "+oc.Source+" больше не находит эту несовместимость"
+				if warned[id] {
+					comment = "проверка " + oc.Source + " больше не считает это изменение ломающим"
+				}
 			}
 		}
 		if !fixed {

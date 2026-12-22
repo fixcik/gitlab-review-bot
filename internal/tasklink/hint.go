@@ -88,11 +88,16 @@ func WhereRU(where string) string {
 // title, otherwise a generic "type: описание (KEY)" template.
 func BuildHint(in HintInput) Hint {
 	t := ParseTitle(in.Title, in.Types)
-	var titleKeys []string
+	var titleKeys, names []string
 	for _, k := range t.Keys {
 		if Allowed(k, in.ProjectKeys) {
 			titleKeys = append(titleKeys, k)
+		} else if len(in.ProjectKeys) == 0 {
+			names = append(names, k) // "(UTF-8)" is part of the description
 		}
+	}
+	if len(names) > 0 {
+		t.Description += " (" + strings.Join(names, ", ") + ")"
 	}
 	var msgs []string
 	keyPart := strings.Join(titleKeys, ", ")
