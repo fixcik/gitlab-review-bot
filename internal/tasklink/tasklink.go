@@ -55,10 +55,20 @@ func isAlnum(b byte) bool {
 	return b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9'
 }
 
+// notTaskPrefixes are key-like prefixes that are not tasks ("UTF-8",
+// "SHA-256", "RFC-7231"); skipped when no project keys are configured.
+var notTaskPrefixes = map[string]bool{
+	"UTF": true, "ISO": true, "SHA": true, "MD": true, "AES": true, "RSA": true, "RFC": true, "CVE": true,
+	"CWE": true, "PEP": true, "ECMA": true, "ES": true, "HTTP": true, "TLS": true, "SSL": true, "IPV": true,
+	"X": true, "UTC": true, "GMT": true, "ISBN": true, "WCAG": true, "PSR": true, "JSR": true, "EIP": true,
+	"ERC": true, "BIP": true, "KB": true, "MB": true, "GB": true, "TB": true, "CP": true, "WIN": true,
+}
+
 // ExtractKeys returns the distinct issue keys in text, in order of first
 // appearance. Keys have the form PREFIX-123 where PREFIX starts with an
 // uppercase letter and may contain uppercase letters, digits and "_". Only
-// prefixes from prefixes are accepted; an empty list accepts any.
+// prefixes from prefixes are accepted; an empty list accepts any but the
+// well-known non-task ones (notTaskPrefixes).
 func ExtractKeys(text string, prefixes []string) []string {
 	var out []string
 	seen := map[string]bool{}
@@ -71,6 +81,9 @@ func ExtractKeys(text string, prefixes []string) []string {
 			continue
 		}
 		key := text[s:e]
+		if len(prefixes) == 0 && notTaskPrefixes[KeyPrefix(key)] {
+			continue
+		}
 		if !Allowed(key, prefixes) {
 			if key = allowedAfterUnderscore(key, prefixes); key == "" {
 				continue

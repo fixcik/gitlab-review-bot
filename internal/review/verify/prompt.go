@@ -31,6 +31,9 @@ Verdicts for findings (in "findings", exactly one per finding, by its id):
 - "downgrade" when the problem is real but less severe than claimed (it needs unlikely input, its impact is limited, it is not a crash, data loss, security vulnerability or broken core behaviour): set "severity" to a level STRICTLY LOWER than the finding's.
 - "confirm" otherwise. When unsure, confirm: losing a real problem is worse than keeping a doubtful one.
 - Never add new findings, never raise a severity, never rewrite a finding.
+{{- if .SwitchRule}}
+- Findings saying that a behaviour change cannot be switched off without a deploy follow the team's trunk-based policy: "major" is their fixed severity, not a claim that something is broken, so do not downgrade them for that. "reject" one when the code disproves it: a switch exists, the change is purely additive, no existing caller is affected, or only documentation changed.
+{{- end}}
 - Findings on database migrations: a blocking one has already passed the bot's check of the deployed code; judge it like any other (confirm, downgrade or reject; never raise).
 - "reason": one or two short sentences that cite the code as path:line. "evidence" (optional): the short code excerpt the verdict rests on.
 {{- if .CompatOn}}
@@ -81,10 +84,11 @@ type verifyPromptData struct {
 	ContextRepos bool
 	// CompatOn: the claim rules are in the system prompt (Input.CompatOn
 	// or claims present).
-	CompatOn bool
-	Findings []Item
-	Compat   []compatcheck.Item
-	API      string
+	CompatOn   bool
+	SwitchRule bool
+	Findings   []Item
+	Compat     []compatcheck.Item
+	API        string
 }
 
 // findingVerdictsSchema is the "findings" property of the answer.
@@ -139,7 +143,7 @@ func renderVerification(in Input) (sys, prompt, schema string, err error) {
 	}
 	compatOn := in.CompatOn || len(in.Compat) > 0
 	d := verifyPromptData{From: in.From, To: in.Head, Base: base, BaseDir: in.BaseRoot, Language: in.Lang, BlockRule: in.BlockRule,
-		ContextRepos: len(in.CtxDirs) > 0, CompatOn: compatOn, Findings: in.Findings, Compat: in.Compat, API: in.apiCtx}
+		SwitchRule: in.SwitchRule, ContextRepos: len(in.CtxDirs) > 0, CompatOn: compatOn, Findings: in.Findings, Compat: in.Compat, API: in.apiCtx}
 	if sys, err = prompts.Render(verifySystemTmpl, d); err != nil {
 		return "", "", "", err
 	}

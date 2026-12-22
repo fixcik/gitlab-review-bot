@@ -68,6 +68,9 @@ func ParseOasdiffChangelog(out []byte, spec string, converted bool) (items []API
 	}
 	for _, it := range raw {
 		lvl := oasdiffLevel(it.Level)
+		if lvl >= 3 && responseAdditions[it.ID] {
+			lvl = 2
+		}
 		c := Change{Source: SourceOasdiff, Path: spec, Rule: it.ID, Fingerprint: it.Fingerprint}
 		switch {
 		case converted:
@@ -111,6 +114,17 @@ func ParseOasdiffChangelog(out []byte, spec string, converted bool) (items []API
 		}
 	}
 	return items, errs, warns, nil
+}
+
+// responseAdditions are the oasdiff rules for a new value a response may now
+// carry: an enum value or a oneOf variant. oasdiff rates them ERR; the bot
+// treats them as warnings (listed, not blocking), since clients have to skip
+// values they do not know and the change is a minor contract release.
+var responseAdditions = map[string]bool{
+	"response-property-enum-value-added":  true,
+	"response-mediatype-enum-value-added": true,
+	"response-property-one-of-added":      true,
+	"response-body-one-of-added":          true,
 }
 
 // oasdiffLevel accepts the numeric level and, defensively, its names.
