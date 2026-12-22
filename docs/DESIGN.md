@@ -2462,7 +2462,9 @@ breaking changes) get `claude.model` (default sonnet; the verification run:
   same `--agents` value and `Task(deep-review)`. `ModelsNote(search,
   deep)` makes one call mandatory on a non-trivial MR (changed files with
   new-side ranges + draft findings; the subagent has no git);
-  the text is MR-independent (prompt cache). A failed call is an error `tool_result` of its Task/Agent
+  the text is MR-independent (prompt cache). Background tasks are off
+  (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`), so a subagent answers in its
+  Task `tool_result`. A failed call is an error `tool_result` of its Task/Agent
   `tool_use` (the run goes on): `streamCapture` records the first one ->
   `RunResult.DeepReviewError` -> one runner warning per process and the
   `deep_review_unavailable` problem; no process-wide off switch (a transient
