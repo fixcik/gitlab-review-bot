@@ -230,7 +230,7 @@ func (vf *Feature) BeforePublish(ctx context.Context, job core.Job, eff config.E
 	}
 	in.Compat, in.apiCtx = compatcheck.Candidates(cr, out, threads)
 	in.ms, in.BlockRule, in.CompatOn = ms, prompts.BlockRule(vf.env.Cfg.Review.BlockMinSeverity), cr != nil
-	in.SwitchRule = eff.TBD.Enabled && eff.TBD.FeatureFlags
+	in.SwitchRule = eff.TBD.SwitchRule()
 	res := vf.runVerification(ctx, job, in)
 	cr.AddVerified(res.compatPublish, res.compatRejected)
 	if vr != nil {

@@ -233,3 +233,19 @@ func TestPlaceholderAndNeedsSuggestion(t *testing.T) {
 		t.Fatal("needs suggestion")
 	}
 }
+
+// A name like "SHA-256" in the title is not a task key for the hint either.
+func TestBuildHintIgnoresNonTaskNames(t *testing.T) {
+	h := BuildHint(HintInput{Title: "fix: digest (SHA-256)", Types: types, RequireKey: true})
+	if h.Empty() {
+		t.Error("want the missing key hint")
+	}
+}
+
+// The suggested title keeps a non-task name that stood in parentheses.
+func TestBuildHintKeepsNonTaskNameInSuggestion(t *testing.T) {
+	h := BuildHint(HintInput{Title: "feat: add encoding (UTF-8)", Types: types, RequireKey: true})
+	if !strings.HasPrefix(h.SuggestedTitle, "feat: add encoding (UTF-8) (") {
+		t.Errorf("suggested %q", h.SuggestedTitle)
+	}
+}

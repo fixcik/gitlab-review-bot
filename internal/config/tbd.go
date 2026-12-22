@@ -111,3 +111,8 @@ func mergeTBD(svc TBD, repo *Repo) TBD {
 	}
 	return t
 }
+
+// SwitchRule reports whether the review asks for a "major" finding on a
+// behaviour change that cannot be switched off (the reviewer is told to report
+// it, the verifier not to lower it).
+func (t TBD) SwitchRule() bool { return t.Enabled && t.FeatureFlags }

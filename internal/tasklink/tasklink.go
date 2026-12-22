@@ -42,13 +42,16 @@ func KeyPrefix(key string) string {
 	return ""
 }
 
-// Allowed reports whether key's prefix is in prefixes (any prefix when
-// prefixes is empty).
+// Allowed reports whether key's prefix is in prefixes (when prefixes is
+// empty, any but the well-known non-task ones).
 func Allowed(key string, prefixes []string) bool {
 	if !ValidKey(key) {
 		return false
 	}
-	return len(prefixes) == 0 || slices.Contains(prefixes, KeyPrefix(key))
+	if len(prefixes) == 0 {
+		return !notTaskPrefixes[KeyPrefix(key)]
+	}
+	return slices.Contains(prefixes, KeyPrefix(key))
 }
 
 func isAlnum(b byte) bool {
@@ -81,9 +84,6 @@ func ExtractKeys(text string, prefixes []string) []string {
 			continue
 		}
 		key := text[s:e]
-		if len(prefixes) == 0 && notTaskPrefixes[KeyPrefix(key)] {
-			continue
-		}
 		if !Allowed(key, prefixes) {
 			if key = allowedAfterUnderscore(key, prefixes); key == "" {
 				continue

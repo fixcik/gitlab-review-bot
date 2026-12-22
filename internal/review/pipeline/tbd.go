@@ -341,7 +341,7 @@ func pipelineStatus(s *TBDStatus) string {
 // behavior ("" when off). The severity is fixed at major: visible, and
 // blocking only if review.block_min_severity is lowered to major.
 func TBDRulesNote(t config.TBD) string {
-	if !t.Enabled || !t.FeatureFlags {
+	if !t.SwitchRule() {
 		return ""
 	}
 	how := "The team has no feature-flag system yet: ANY way to switch the new behavior off without a deploy counts (a config key, an environment variable, a flag, a per-request opt-in), as long as the default keeps the old behavior or flipping it is a config change."
