@@ -39,6 +39,7 @@ func newFixture() *fixture {
 	f.env = &env.Env{GitLab: f.gl, Store: f.st, Cfg: &cfg, Log: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Now: func() time.Time { return reviewtest.TestNow }, BotID: reviewtest.BotID, BotUsername: reviewtest.BotName,
 		Index: func([]core.FileDiff) env.DiffIndex { return f.idx }}
+	f.env.PublishSettle = []time.Duration{0}
 	f.p = publish.New(f.env)
 	return f
 }

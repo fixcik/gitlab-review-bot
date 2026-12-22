@@ -2,6 +2,8 @@ package review_test
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -219,7 +221,7 @@ func TestProgressThreadDeletedWhenTooBig(t *testing.T) {
 func TestProgressThreadDeletedWithItsReplies(t *testing.T) {
 	h := progressHarness(t)
 	queued(h, reviewtest.AutoJob())
-	h.Runner.Resps = []reviewtest.RunResp{{Err: context.DeadlineExceeded}}
+	h.Runner.Resps = []reviewtest.RunResp{{Err: &core.ErrClaudeRateLimited{ResetAt: reviewtest.TestNow.Add(time.Hour)}}}
 	_ = handle(t, h, reviewtest.AutoJob())
 	if n := len(oneThread(t, h).Notes); n != 2 {
 		t.Fatalf("notes: %d", n)
@@ -233,33 +235,59 @@ func TestProgressThreadDeletedWithItsReplies(t *testing.T) {
 	}
 }
 
-func TestProgressThreadStaysOpenOnError(t *testing.T) {
+// A failed review leaves a plain comment, not a thread someone has to close.
+func TestProgressFailureBecomesComment(t *testing.T) {
 	h := progressHarness(t)
 	queued(h, reviewtest.AutoJob())
-	h.Runner.Resps = []reviewtest.RunResp{{Err: context.DeadlineExceeded}}
+	fail := []reviewtest.RunResp{{Err: context.DeadlineExceeded}}
+	h.Runner.Resps = fail
 	if err := handle(t, h, reviewtest.AutoJob()); err == nil {
 		t.Fatal("want an error")
 	}
-	d := oneThread(t, h)
-	last := lastBody(d)
-	if d.Resolved || !strings.Contains(last, "⚠️ Ревью не удалось: "+review.ReasonInternal) || !strings.Contains(last, "@"+reviewtest.BotName+" review") {
-		t.Fatalf("resolved=%v last=%q", d.Resolved, last)
+	if len(progressThreads(h)) != 0 {
+		t.Fatal("thread stays after the failure")
 	}
-	// The job's retry fails the same way: no second reply.
-	h.Runner.Resps = []reviewtest.RunResp{{Err: context.DeadlineExceeded}}
+	note := failureNotes(h)
+	if len(note) != 1 || !strings.Contains(note[0].Body, "⚠️ Ревью не удалось: "+review.ReasonInternal) || !strings.Contains(note[0].Body, "@"+reviewtest.BotName+" review") {
+		t.Fatalf("notes %+v", note)
+	}
+	// The job's retry fails the same way: the comment is not repeated.
+	h.Runner.Resps = fail
 	_ = handle(t, h, reviewtest.AutoJob())
-	if n := len(oneThread(t, h).Notes); n != 2 {
-		t.Fatalf("notes after the retry: %d", n)
+	if n := failureNotes(h); len(n) != 1 || n[0].ID != note[0].ID {
+		t.Fatalf("notes after the retry: %+v", n)
+	}
+	// The review passes at last: the comment is gone.
+	h.Runner.Resps = okRun(t)
+	if err := handle(t, h, reviewtest.AutoJob()); err != nil {
+		t.Fatal(err)
+	}
+	if len(failureNotes(h)) != 0 {
+		t.Fatal("comment stays after the review")
 	}
 }
 
-func TestProgressThreadOpenedByFailureWhenMissing(t *testing.T) {
-	h := progressHarness(t) // not queued by an event (a restored job): the reason opens it
+// A command is answered already: its failure adds no comment.
+func TestProgressFailureOfACommandAddsNoComment(t *testing.T) {
+	h := progressHarness(t)
+	queued(h, reviewtest.AutoJob())
 	h.Runner.Resps = []reviewtest.RunResp{{Err: context.DeadlineExceeded}}
-	_ = handle(t, h, reviewtest.AutoJob())
-	if d := oneThread(t, h); d.Resolved || len(d.Notes) != 1 || !strings.Contains(d.Notes[0].Body, "⚠️ Ревью не удалось") {
-		t.Fatalf("%+v", d)
+	_ = handle(t, h, reviewtest.ManualJob(core.JobReview))
+	if len(progressThreads(h)) != 0 || len(failureNotes(h)) != 0 {
+		t.Fatalf("threads %d, notes %d", len(progressThreads(h)), len(failureNotes(h)))
 	}
+}
+
+func failureNotes(h *reviewtest.Harness) []core.Note {
+	var out []core.Note
+	for _, d := range h.GL.Discussions {
+		for _, n := range d.Notes {
+			if strings.Contains(n.Body, marker.ReviewFailed) {
+				out = append(out, n)
+			}
+		}
+	}
+	return out
 }
 
 func TestProgressThreadStaysOpenWhenPostponed(t *testing.T) {
@@ -350,7 +378,7 @@ func TestProgressThreadClosedByPersonIsLeftAlone(t *testing.T) {
 	if err := handle(t, h, reviewtest.AutoJob()); err != nil {
 		t.Fatal(err)
 	}
-	if d := oneThread(t, h); !d.Resolved || len(d.Notes) != 1 || h.GL.CreatedThreads != 1 || len(h.GL.DeletedNotes) != 0 {
+	if d := oneThread(t, h); !d.Resolved || len(d.Notes) != 1 || h.GL.CreatedThreads != 1 || slices.Contains(h.GL.DeletedNotes, d.Notes[0].ID) {
 		t.Fatalf("the person's override was touched: %+v created %d", d, h.GL.CreatedThreads)
 	}
 }
@@ -391,5 +419,78 @@ func TestProgressThreadOpenWhenCommandDenied(t *testing.T) {
 	d := oneThread(t, h)
 	if d.Resolved || !strings.Contains(lastBody(d), "⛔ Ревью не запущено: Лимит запусков исчерпан.") {
 		t.Fatalf("resolved=%v last=%q", d.Resolved, lastBody(d))
+	}
+}
+
+// A person wrote in the thread: the bot's notes go, the rest is resolved so
+// that nobody has to close it, and a command typed there still gets the
+// reason as a comment.
+func TestProgressThreadWithPersonsReplyIsResolvedOnFailure(t *testing.T) {
+	h := progressHarness(t)
+	queued(h, reviewtest.AutoJob())
+	d := &h.GL.Discussions[0]
+	d.Notes = append(d.Notes, core.Note{ID: 555, AuthorID: reviewtest.UserID, Body: "@" + reviewtest.BotName + " review"})
+	job := reviewtest.ManualJob(core.JobReview)
+	job.DiscussionID = d.ID
+	h.Runner.Resps = []reviewtest.RunResp{{Err: context.DeadlineExceeded}}
+	_ = handle(t, h, job)
+	if len(progressThreads(h)) != 0 || len(failureNotes(h)) != 1 {
+		t.Fatalf("threads %d, notes %+v", len(progressThreads(h)), failureNotes(h))
+	}
+	if !slices.Contains(h.GL.Resolved, job.DiscussionID) {
+		t.Fatalf("resolved %v", h.GL.Resolved)
+	}
+}
+
+// The thread of a newer queued commit is not taken away by the failure of the
+// older one: it holds the merge until that commit is reviewed.
+func TestProgressThreadKeptWhenOlderCommitFails(t *testing.T) {
+	h := progressHarness(t)
+	queued(h, reviewtest.AutoJob())
+	newer := reviewtest.AutoJob()
+	newer.HeadSHA = "head222222222222"
+	queued(h, newer)
+	h.Runner.Resps = []reviewtest.RunResp{{Err: context.DeadlineExceeded}}
+	_ = handle(t, h, reviewtest.AutoJob())
+	if len(progressThreads(h)) != 1 || len(failureNotes(h)) != 0 {
+		t.Fatalf("threads %d, notes %+v", len(progressThreads(h)), failureNotes(h))
+	}
+}
+
+// A command that failed before it could answer gets the reason as a comment.
+func TestProgressUnansweredCommandFailureGetsComment(t *testing.T) {
+	h := progressHarness(t)
+	h.Deps.Store = &reviewtest.FaultStore{FakeStore: h.St, Faults: reviewtest.Faults{Fail: reviewtest.FailOn(errors.New("db down"), "GetMRState")}}
+	_ = handle(t, h, reviewtest.ManualJob(core.JobReview))
+	if len(failureNotes(h)) != 1 {
+		t.Fatalf("notes %+v", failureNotes(h))
+	}
+}
+
+// The rest of a thread that cannot be resolved stays whole, to be retried.
+func TestProgressThreadStaysWholeWhenItCannotBeResolved(t *testing.T) {
+	h := progressHarness(t)
+	queued(h, reviewtest.AutoJob())
+	d := &h.GL.Discussions[0]
+	d.Notes = append(d.Notes, core.Note{ID: 555, AuthorID: reviewtest.UserID, Body: "wait"})
+	h.GL.ForbidResolve = true
+	h.Runner.Resps = []reviewtest.RunResp{{Err: context.DeadlineExceeded}}
+	_ = handle(t, h, reviewtest.AutoJob())
+	if len(progressThreads(h)) != 1 || len(h.GL.DeletedNotes) != 0 {
+		t.Fatalf("threads %d, deleted %v", len(progressThreads(h)), h.GL.DeletedNotes)
+	}
+}
+
+// A command that failed before reading the MR does not know its head: the
+// thread of a queued commit stays.
+func TestProgressThreadKeptWhenFailedHeadIsUnknown(t *testing.T) {
+	h := progressHarness(t)
+	gl := &reviewtest.FaultGitLab{FakeGitLab: h.GL}
+	h.Deps.GitLab = gl
+	queued(h, reviewtest.AutoJob())
+	gl.Fail = reviewtest.FailOn(errors.New("gitlab down"), "GetMR")
+	_ = handle(t, h, reviewtest.ManualJob(core.JobReview))
+	if len(progressThreads(h)) != 1 {
+		t.Fatalf("threads %d", len(progressThreads(h)))
 	}
 }

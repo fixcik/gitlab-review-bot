@@ -38,10 +38,14 @@ type FakeGitLab struct {
 	// MRReads: the next GetMR results, one per call, before MR is returned again.
 	MRReads []core.MergeRequest
 	// NoteErr fails CreateNote.
-	NoteErr     error
-	Diffs       []core.FileDiff
-	Discussions []core.Discussion
-	RepoConfig  string // "" -> ErrNotFound
+	NoteErr error
+	// PublishErr fails PublishDraftNotes after PublishDelivers drafts got
+	// through (a GitLab that publishes but does not answer in time).
+	PublishErr      error
+	PublishDelivers int
+	Diffs           []core.FileDiff
+	Discussions     []core.Discussion
+	RepoConfig      string // "" -> ErrNotFound
 	// RepoConfigRef is the branch that has RepoConfig ("" = "main").
 	RepoConfigRef string
 	Access        int
@@ -187,14 +191,22 @@ func (g *FakeGitLab) CreateDraftNote(_ context.Context, _, _ int64, body string,
 func (g *FakeGitLab) PublishDraftNotes(context.Context, int64, int64) error {
 	g.Mu.Lock()
 	defer g.Mu.Unlock()
-	g.Published = append(g.Published, g.Drafts...)
+	out := g.Drafts
+	if g.PublishErr != nil {
+		out = out[:min(g.PublishDelivers, len(out))]
+	}
+	g.Published = append(g.Published, out...)
 	if g.PublishMakesThreads {
-		for i, d := range g.Drafts {
+		for i, d := range out {
 			g.Discussions = append(g.Discussions, core.Discussion{
 				ID: fmt.Sprintf("pub%d", len(g.Discussions)+i), Resolvable: true,
-				Notes: []core.Note{{ID: int64(9000 + len(g.Discussions) + i), AuthorID: BotID, AuthorUsername: BotName, Body: d.Body, Position: d.Pos}},
+				Notes: []core.Note{{ID: int64(9000 + len(g.Discussions) + i), AuthorID: BotID, AuthorUsername: BotName, Body: d.Body, Position: d.Pos, CreatedAt: time.Now()}},
 			})
 		}
+	}
+	if g.PublishErr != nil {
+		g.Drafts = g.Drafts[len(out):] // what got through is no longer a draft
+		return g.PublishErr
 	}
 	g.Drafts = nil
 	return nil
@@ -217,6 +229,10 @@ func (g *FakeGitLab) CreateNote(_ context.Context, _, _ int64, body string) (int
 	id := g.id()
 	g.Notes[id] = body
 	g.CreatedNotes = append(g.CreatedNotes, id)
+	if strings.Contains(body, marker.ReviewFailed) { // listed back, like GitLab does
+		g.Discussions = append(g.Discussions, core.Discussion{ID: fmt.Sprintf("note%d", id), Individual: true,
+			Notes: []core.Note{{ID: id, AuthorID: BotID, AuthorUsername: BotName, Body: body}}})
+	}
 	return id, nil
 }
 

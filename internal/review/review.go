@@ -74,6 +74,8 @@ type Deps struct {
 	// Lint runs linters and security scanners; nil means a lint.Checker on
 	// top of Runner (see linters/linters.go).
 	Lint linters.Checker
+	// PublishSettle: see env.Env.PublishSettle.
+	PublishSettle []time.Duration
 	// SystemMap is the map of contracts between repositories; nil when
 	// the feature is off (see crossrepo/sysmap.go).
 	SystemMap crossrepo.SystemMap
@@ -174,6 +176,7 @@ func New(d Deps) *Reviewer {
 			Repos: d.Repos, Runner: learning.WithMemoryCapture(d.Runner, d.Memory), Store: d.Store, Limiter: d.Limiter,
 			Cfg: d.Config, Index: d.BuildIndex, BotID: d.BotUserID,
 			BotUsername: strings.TrimPrefix(d.BotUsername, "@"), Log: d.Logger, Now: d.Now,
+			PublishSettle: d.PublishSettle,
 		},
 		rx:     newReactor(d.Reactions),
 		onSkip: d.OnSkip, onRoute: d.OnRoute, cfgTTL: d.RepoConfigTTL, mrFlags: d.MRFlags,

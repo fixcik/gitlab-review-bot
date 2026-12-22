@@ -21,6 +21,10 @@ type Error struct {
 	retryAfter time.Duration // parsed Retry-After, for 429/5xx
 }
 
+// Refused: GitLab turned the request down and did nothing (a 4xx), unlike a
+// server error or a timeout, after which it may still be done.
+func (e *Error) Refused() bool { return e.StatusCode >= 400 && e.StatusCode < 500 }
+
 func (e *Error) Error() string {
 	msg := fmt.Sprintf("gitlab: %s %s: HTTP %d", e.Method, e.Path, e.StatusCode)
 	if e.Body != "" {

@@ -139,6 +139,7 @@ func New(t *testing.T) *Harness {
 		Compat: h.Compat,
 		GitLab: h.GL, Repos: h.Repos, Runner: h.Runner, Store: h.St, Limiter: h.Lim, Config: h.Cfg,
 		BuildIndex:    func([]core.FileDiff) env.DiffIndex { return h.Idx },
+		PublishSettle: []time.Duration{0},
 		RepoConfigTTL: -1, // tests change the fake .reviewbot.yaml between runs
 		BotUserID:     BotID,
 		BotUsername:   BotName,

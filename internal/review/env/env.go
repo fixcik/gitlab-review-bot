@@ -100,6 +100,9 @@ type Env struct {
 	BotUsername string
 	// RepoConfig: the repository config of an MR.
 	RepoConfig RepoConfig
+	// PublishSettle are the pauses of publish.Drafts after a failed bulk
+	// publish; nil = the defaults.
+	PublishSettle []time.Duration
 }
 
 // Mention is how people address the bot: always "@" + the username of the
