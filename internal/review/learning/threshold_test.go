@@ -24,3 +24,14 @@ func TestRuleRefusal(t *testing.T) {
 		}
 	}
 }
+
+func TestExtractOutputRefusal(t *testing.T) {
+	ok := ExtractOutput{Basis: BasisExternalFact, Quote: "делает API-шлюз"}
+	if why := ok.refusal("ретраи делает API-шлюз"); why != "" {
+		t.Fatalf("refused: %q", why)
+	}
+	ok.OptOut = true
+	if ok.refusal("ретраи делает API-шлюз") == "" {
+		t.Fatal("an opted-out reply must be refused")
+	}
+}

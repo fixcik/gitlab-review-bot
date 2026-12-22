@@ -865,9 +865,10 @@ func TestThreadReplyRefusedRuleIsNotSaved(t *testing.T) {
 }
 
 // optOutRun handles one reply with the given text in th and returns the harness.
-func optOutRun(t *testing.T, th core.Discussion, reply string, resps ...reviewtest.RunResp) *reviewtest.LearnHarness {
+func optOutRun(t *testing.T, reply string, resps ...reviewtest.RunResp) *reviewtest.LearnHarness {
 	t.Helper()
 	h := reviewtest.NewLearnHarness(t, nil)
+	th := reviewtest.DisagreementThread()
 	th.Notes[1].Body = reply
 	h.GL.Discussions = []core.Discussion{th}
 	h.Runner.Resps = resps
@@ -878,7 +879,7 @@ func optOutRun(t *testing.T, th core.Discussion, reply string, resps ...reviewte
 }
 
 func TestThreadReplyOptOut(t *testing.T) {
-	h := optOutRun(t, reviewtest.DisagreementThread(), "так и задумано, не запоминай это",
+	h := optOutRun(t, "так и задумано, не запоминай это",
 		reviewtest.RunResp{Out: reviewtest.MustJSON(t, learning.ExtractOutput{OptOut: true, Learn: true, Rule: "Что-то.", Basis: learning.BasisConvention, Quote: "так и задумано"})})
 	if len(h.Runner.Reqs) != 1 || len(h.GL.Replies) != 0 || len(rules(t, h.Db, "group/api")) != 0 {
 		t.Fatalf("runs=%d replies=%+v", len(h.Runner.Reqs), h.GL.Replies)
@@ -889,7 +890,7 @@ func TestThreadReplyOptOut(t *testing.T) {
 func TestThreadReplyOptOutWithQuestion(t *testing.T) {
 	answer := map[string]any{"reply": "Замечание не блокирующее.", "resolve": false,
 		"learning": map[string]any{"rule": "Что-то.", "scope": "project", "basis": "convention", "quote": "не запоминай это"}}
-	h := optOutRun(t, reviewtest.DisagreementThread(), "не запоминай это, но почему не блокирует?",
+	h := optOutRun(t, "не запоминай это, но почему не блокирует?",
 		reviewtest.RunResp{Out: reviewtest.MustJSON(t, learning.ExtractOutput{OptOut: true, Question: true})},
 		reviewtest.RunResp{Out: reviewtest.MustJSON(t, answer)})
 	if len(h.Runner.Reqs) != 2 || len(h.GL.Replies) != 1 || h.GL.Replies[0].Body != "Замечание не блокирующее." {
@@ -901,7 +902,7 @@ func TestThreadReplyOptOutWithQuestion(t *testing.T) {
 }
 
 func TestThreadReplyOptOutStillDismisses(t *testing.T) {
-	h := optOutRun(t, reviewtest.DisagreementThread(), "не страшно, не запоминай",
+	h := optOutRun(t, "не страшно, не запоминай",
 		reviewtest.RunResp{Out: reviewtest.MustJSON(t, learning.ExtractOutput{OptOut: true, Dismiss: true})})
 	if len(h.GL.Resolved) != 1 || h.GL.Resolved[0] != "d-find" || len(rules(t, h.Db, "group/api")) != 0 {
 		t.Fatalf("resolved %v", h.GL.Resolved)

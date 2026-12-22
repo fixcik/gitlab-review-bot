@@ -41,8 +41,9 @@ func ChatLearnNote(on bool, lang string) string {
 	if !on {
 		return ""
 	}
-	return "\n- Only when this thread was started by you (the review bot: the first note of the discussion is yours): if the user's message states a team convention meant for future reviews (\"basis\": \"convention\"), or a fact that cannot be seen in the repository, such as a gateway, infrastructure, another service or a deployment process (\"basis\": \"external_fact\"), ALSO fill \"learning\" with a short imperative review rule in " + lang +
-		" (e.g. \"Не требуй ретраев для вызовов через API-шлюз: ретраи делает шлюз.\"), its scope (\"project\" if it is specific to this repository, \"global\" if it applies to any repository of the team) and \"quote\": the user's phrase stating it, copied verbatim. Omit \"learning\" in threads you did not start, for explanations that can be checked in the repository's code, tests or documentation, for temporary limitations and one-off decisions, for questions and thanks, when the user asks not to remember it, or when unsure. Never put secrets, tokens or URLs with credentials into a rule."
+	return "\n- Only when this thread was started by you (the review bot: the first note of the discussion is yours): if the user's message gives a basis for a review rule, ALSO fill \"learning\" with a short imperative rule in " + lang +
+		" (e.g. \"Не требуй ретраев для вызовов через API-шлюз: ретраи делает шлюз.\"), its scope (\"project\" if it is specific to this repository, \"global\" if it applies to any repository of the team), \"basis\" and \"quote\": the user's phrase stating it, copied verbatim. " + ruleBar +
+		" Omit \"learning\" then, in threads you did not start, for questions and thanks, and when the user asks not to remember it. Never put secrets, tokens or URLs with credentials into a rule."
 }
 
 // ChatSchemaFor returns ChatSchema, extended with the optional "learning"
@@ -75,7 +76,7 @@ func ChatSchemaFor(on bool) string {
 // LearnFromChat stores the chat answer's "learning" (if any) and returns the
 // text to append to the reply ("" when nothing was learned).
 func (l *Feature) LearnFromChat(ctx context.Context, job core.Job, mr *core.MergeRequest, raw string, on bool) string {
-	if !on || raw == "" || learningBarred(ctx) {
+	if !on || raw == "" || job.NoLearn {
 		return ""
 	}
 	var wrap struct {

@@ -14,6 +14,7 @@ import (
 // notStored are the core.Job fields the job table deliberately leaves out.
 var notStored = map[string]bool{
 	"TraceParent": true, // a restored job has no link to the event's trace (documented on core.Job)
+	"NoLearn":     true, // set by the reply handler while the job runs, never enqueued with it
 }
 
 // fullJob sets every core.Job field to a non-zero value (reflection, so a

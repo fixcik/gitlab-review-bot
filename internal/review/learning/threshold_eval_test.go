@@ -8,6 +8,7 @@ package learning
 // GitLab belong in LEARN_EVAL_CASES, outside the repository.
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -48,7 +49,7 @@ func TestLearnEval(t *testing.T) {
 		cases = append(cases, evalCases(t, extra)...)
 	}
 	lang := prompts.LanguageName("ru")
-	sys, err := prompts.Render(extractSystemTmpl, prompts.System{Language: lang})
+	sys, err := prompts.Render(extractSystemTmpl, extractSystem(lang))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,9 +62,12 @@ func TestLearnEval(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// The flags of a tool-less run (internal/claude/args.go), without the
-		// local user's settings, hooks and plugins.
-		cmd := exec.Command("claude", "-p", "--output-format", "json", "--no-session-persistence",
+		// Close to a tool-less run of the bot (internal/claude/args.go), but
+		// with the local CLI login and without the local user's settings,
+		// hooks and plugins.
+		ctx, cancel := context.WithTimeout(context.Background(), ExtractTimeout)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, "claude", "-p", "--output-format", "json", "--no-session-persistence",
 			"--setting-sources", "", "--strict-mcp-config", "--permission-mode", "dontAsk",
 			"--tools", "Read", "--disable-slash-commands",
 			"--append-system-prompt", sys, "--json-schema", ExtractSchema, "--model", "haiku")
@@ -79,7 +83,7 @@ func TestLearnEval(t *testing.T) {
 			t.Fatalf("%s: no structured output: %v: %s", c.Name, err, raw)
 		}
 		out := res.Out
-		saved := out.Learn && !out.OptOut && ruleRefusal(out.Basis, out.Quote, c.Reply) == ""
+		saved := out.Learn && out.refusal(c.Reply) == ""
 		switch {
 		case saved && !c.WantRule:
 			extraRules++

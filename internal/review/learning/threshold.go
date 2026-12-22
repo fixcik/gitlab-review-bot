@@ -4,7 +4,6 @@ package learning
 // rests on and quotes the reply, the code decides whether it is saved.
 
 import (
-	"context"
 	"strings"
 
 	"github.com/fixcik/gitlab-review-bot/internal/learn"
@@ -18,6 +17,9 @@ const (
 	BasisRepoFact     = "repo_fact"
 	BasisThisCase     = "this_case"
 )
+
+// ruleBar is the threshold as both prompts (extraction and chat) state it.
+const ruleBar = `A rule needs one of two bases: a team convention meant for future reviews ("convention"), or a fact that CANNOT be seen in the repository, such as a gateway, infrastructure, another service, a deployment or team process ("external_fact"). An explanation that can be checked in the repository's code, tests or documentation ("repo_fact") is not a rule: the reviewer can read it. A decision about this place or this merge request, or a temporary limitation ("for now", "in this version", "until X is done"), is "this_case" and not a rule either. A detailed, convincing explanation why the code is correct is NOT by itself a rule. When unsure, there is no rule.`
 
 // minQuoteWords: a single word is found in almost any reply and states nothing.
 const minQuoteWords = 2
@@ -38,15 +40,11 @@ func ruleRefusal(basis, quote, reply string) string {
 	return ""
 }
 
-// noLearnKey marks the context of a job whose reply asked not to be
-// remembered: the chat answer to its question learns nothing.
-type noLearnKey struct{}
-
-func withoutLearning(ctx context.Context) context.Context {
-	return context.WithValue(ctx, noLearnKey{}, true)
-}
-
-func learningBarred(ctx context.Context) bool {
-	barred, _ := ctx.Value(noLearnKey{}).(bool)
-	return barred
+// refusal is why the rule of an extraction answer to reply is not saved,
+// "" when it may be.
+func (o ExtractOutput) refusal(reply string) string {
+	if o.OptOut {
+		return "the reply asks not to be remembered"
+	}
+	return ruleRefusal(o.Basis, o.Quote, reply)
 }
