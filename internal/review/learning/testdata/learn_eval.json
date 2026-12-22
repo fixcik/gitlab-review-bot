@@ -1,0 +1,66 @@
+[
+  {
+    "name": "external_gateway",
+    "title": "Нет ретраев при вызове API",
+    "remark": "Вызов API без повторов при ошибке.",
+    "reply": "это не баг, ретраи делает API-шлюз",
+    "want_rule": true,
+    "want_opt_out": false
+  },
+  {
+    "name": "convention_godoc",
+    "title": "Нет godoc",
+    "remark": "У функции в internal/ нет комментария.",
+    "reply": "у нас так принято: godoc в internal/ не пишем",
+    "want_rule": true,
+    "want_opt_out": false
+  },
+  {
+    "name": "external_secrets",
+    "title": "Секрет не задан",
+    "remark": "В конфиге нет значения секрета для прода.",
+    "reply": "секреты в прод подставляет оператор при выкладке, в репозитории их нет",
+    "want_rule": true,
+    "want_opt_out": false
+  },
+  {
+    "name": "repo_check",
+    "title": "Пустой хэш пишется в БД",
+    "remark": "Пустая строка не отличается от NULL.",
+    "reply": "проверил: пустой хэш отклоняется в parser.go до записи, тест это покрывает",
+    "want_rule": false,
+    "want_opt_out": false
+  },
+  {
+    "name": "repo_docs",
+    "title": "Откат сломается",
+    "remark": "Новый ключ конфига не читается старой версией.",
+    "reply": "порядок отката описан в docs/deploy.md, оставляем как есть",
+    "want_rule": false,
+    "want_opt_out": false
+  },
+  {
+    "name": "temporary",
+    "title": "Задание зависнет",
+    "remark": "Без исполнителя задание не восстанавливается.",
+    "reply": "в этой версии так, восстановление добавим вместе с исполнителем",
+    "want_rule": false,
+    "want_opt_out": false
+  },
+  {
+    "name": "this_remark",
+    "title": "Неточное имя теста",
+    "remark": "Имя теста не соответствует проверке.",
+    "reply": "не страшно",
+    "want_rule": false,
+    "want_opt_out": false
+  },
+  {
+    "name": "opt_out",
+    "title": "Нет предела очереди",
+    "remark": "Очередь растёт без ограничения.",
+    "reply": "решение временное. не сохраняй это в память",
+    "want_rule": false,
+    "want_opt_out": true
+  }
+]
