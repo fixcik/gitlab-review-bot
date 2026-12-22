@@ -8,8 +8,9 @@ package review
 // merge conflict, the limits); a failed review replaces it with a plain
 // comment, deleted when a later review passes. It is not blocking by itself (no
 // marker.Blocking): it holds the merge only in a project that requires all
-// threads to be resolved. The bot never closes it, so a closed thread was
-// closed by a person: a deliberate override, the bot neither touches nor
+// threads to be resolved. The bot closes it only when
+// replies of people keep it from being deleted; a closed thread is left alone
+// as a person's: a deliberate override, the bot neither touches nor
 // recreates it. Failures of the thread never fail the review.
 
 import (
@@ -80,41 +81,57 @@ func (r *Reviewer) WaitProgress() { r.progress.wg.Wait() }
 // progressThread is the bot's progress thread found in the MR.
 type progressThread struct {
 	id       string
-	resolved bool   // closed by a person: the bot never closes it
+	resolved bool   // already closed: the bot leaves it alone
 	last     string // the bot's newest note
 	noteIDs  []int64
 	replied  bool // somebody else wrote in it
 }
 
 // findProgressThread returns the newest progress thread of the bot (nil when
-// none or unreadable). It reads GitLab fresh: the job's memo is stale after
-// this job's own writes.
+// none or unreadable).
 func (r *Reviewer) findProgressThread(ctx context.Context, job core.Job) *progressThread {
+	th, _ := r.progressScan(ctx, job)
+	return th
+}
+
+// progressScan returns the progress thread and the comments of earlier failed
+// reviews (oldest first) in one read. It reads GitLab fresh: the job's memo is
+// stale after this job's own writes.
+func (r *Reviewer) progressScan(ctx context.Context, job core.Job) (found *progressThread, failures []int64) {
 	ds, err := r.env.GitLab.ListDiscussions(jobctx.WithFreshGitLab(ctx), job.ProjectID, job.MRIID)
 	if err != nil {
 		r.env.Log.Warn("review: list discussions for the progress thread", "mr", job.MRKey(), "err", err)
-		return nil
+		return nil, nil
 	}
-	var found *progressThread
 	for _, d := range ds {
 		if len(d.Notes) == 0 {
 			continue
 		}
 		first := d.Notes[0]
-		if first.System || !r.env.IsBotNote(first) || !strings.Contains(marker.Header(first.Body), marker.ProgressThread) {
+		if first.System || !r.env.IsBotNote(first) {
+			continue
+		}
+		header := marker.Header(first.Body)
+		if strings.Contains(header, marker.ReviewFailed) {
+			failures = append(failures, first.ID)
+		}
+		if !strings.Contains(header, marker.ProgressThread) {
 			continue
 		}
 		th := &progressThread{id: d.ID, resolved: d.Resolved}
 		for _, n := range d.Notes {
-			if !n.System && r.env.IsBotNote(n) {
+			switch {
+			case n.System:
+			case r.env.IsBotNote(n):
 				th.last = n.Body
 				th.noteIDs = append(th.noteIDs, n.ID)
+			default:
+				th.replied = true
 			}
-			th.replied = th.replied || !n.System && !r.env.IsBotNote(n)
 		}
 		found = th
 	}
-	return found
+	return found, failures
 }
 
 // progressCreate opens the thread with body as its first note.
@@ -184,8 +201,9 @@ func (r *Reviewer) progressClear(ctx context.Context, rv *reviewRun) {
 		return
 	}
 	delete(r.progress.want, key)
-	r.progressDelete(ctx, job, r.findProgressThread(ctx, job))
-	r.deleteNotes(ctx, job, r.failureNotes(ctx, job))
+	th, failures := r.progressScan(ctx, job)
+	r.progressDelete(ctx, job, th)
+	r.deleteNotes(ctx, job, failures)
 }
 
 // progressDelete deletes the thread; one closed by a person stays. Replies
@@ -198,11 +216,7 @@ func (r *Reviewer) progressDelete(ctx context.Context, job core.Job, th *progres
 	if !th.replied {
 		return
 	}
-	resolve := r.env.GitLab.ResolveDiscussion
-	if r.env.Mod != nil {
-		resolve = r.env.Mod.ResolveDiscussion
-	}
-	if err := resolve(ctx, job.ProjectID, job.MRIID, th.id, true); err != nil {
+	if err := r.env.Resolve(ctx, job.ProjectID, job.MRIID, th.id); err != nil {
 		r.env.Log.Warn("review: resolve what is left of the progress thread", "mr", job.MRKey(), "err", err)
 	}
 }
@@ -218,32 +232,16 @@ func (r *Reviewer) deleteNotes(ctx context.Context, job core.Job, ids []int64) {
 	}
 }
 
-// failureNotes are the comments of earlier failed reviews, oldest first.
-func (r *Reviewer) failureNotes(ctx context.Context, job core.Job) []int64 {
-	ds, err := r.env.GitLab.ListDiscussions(jobctx.WithFreshGitLab(ctx), job.ProjectID, job.MRIID)
-	if err != nil {
-		r.env.Log.Warn("review: list discussions for the failure comment", "mr", job.MRKey(), "err", err)
-		return nil
-	}
-	var ids []int64
-	for _, d := range ds {
-		if len(d.Notes) > 0 && r.env.IsBotNote(d.Notes[0]) && strings.Contains(marker.Header(d.Notes[0].Body), marker.ReviewFailed) {
-			ids = append(ids, d.Notes[0].ID)
-		}
-	}
-	return ids
-}
-
 // progressFailed replaces the thread of a failed review with a plain comment:
 // nothing to close by hand, and the merge is not held. A command is answered
 // already, so it gets no comment, unless it was typed in the thread (the
 // answer goes away with the bot's notes).
 func (r *Reviewer) progressFailed(ctx context.Context, job core.Job, msg string) {
 	defer r.progress.lock(job.MRKey())()
-	th := r.findProgressThread(ctx, job)
+	th, failures := r.progressScan(ctx, job)
 	r.progressDelete(ctx, job, th)
 	answered := job.Kind.Manual() && (th == nil || th.id != job.DiscussionID)
-	if answered || len(r.failureNotes(ctx, job)) > 0 {
+	if answered || len(failures) > 0 {
 		return // one comment until a review passes
 	}
 	text := mdtext.NeutralizeQuickActions(marker.ReviewFailed + "\n" + msg)

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/fixcik/gitlab-review-bot/internal/core"
+	"github.com/fixcik/gitlab-review-bot/internal/gitlab"
 	"github.com/fixcik/gitlab-review-bot/internal/review/env"
 	"github.com/fixcik/gitlab-review-bot/internal/review/publish"
 	"github.com/fixcik/gitlab-review-bot/internal/review/reviewtest"
@@ -35,10 +36,10 @@ func TestDraftsSettleAfterPublishError(t *testing.T) {
 		{name: "mr unreadable", delivered: 2, listErr: true, want: []bool{false, false}, wantErr: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			gl := reviewtest.NewFakeGitLab()
+			gl := &reviewtest.FaultGitLab{FakeGitLab: reviewtest.NewFakeGitLab()}
 			gl.PublishErr, gl.PublishDelivers, gl.PublishMakesThreads = timeout, tc.delivered, true
 			if tc.listErr {
-				gl.ListErr = timeout
+				gl.Fail = reviewtest.FailOn(timeout, "ListDiscussions")
 			}
 			if tc.old {
 				gl.Discussions = []core.Discussion{{ID: "old", Notes: []core.Note{{ID: 1, AuthorID: reviewtest.BotID, Body: "one", CreatedAt: time.Now().Add(-time.Hour)}}}}
@@ -49,8 +50,8 @@ func TestDraftsSettleAfterPublishError(t *testing.T) {
 			if (err != nil) != tc.wantErr || !tc.wantErr && !slices.Equal(created, tc.want) {
 				t.Fatalf("created %v err %v", created, err)
 			}
-			if gl.PublishCalls != 1 || len(gl.Drafts) != 0 {
-				t.Errorf("publish calls %d, leftover drafts %d", gl.PublishCalls, len(gl.Drafts))
+			if gl.Calls("PublishDraftNotes") != 1 || len(gl.Drafts) != 0 {
+				t.Errorf("publish calls %d, leftover drafts %d", gl.Calls("PublishDraftNotes"), len(gl.Drafts))
 			}
 		})
 	}
@@ -65,5 +66,18 @@ func TestDraftsSettleCancelled(t *testing.T) {
 	cancel()
 	if _, err := p.Drafts(ctx, core.Job{}, []publish.Draft{{Body: "x"}}); err == nil {
 		t.Fatal("want the publish error")
+	}
+}
+
+// A refused publish (4xx) posts nothing: the MR is not watched.
+func TestDraftsRefusedPublishDoesNotWait(t *testing.T) {
+	gl := &reviewtest.FaultGitLab{FakeGitLab: reviewtest.NewFakeGitLab()}
+	gl.PublishErr = &gitlab.Error{StatusCode: 422}
+	p := publish.New(&env.Env{GitLab: gl, Log: slog.New(slog.NewTextHandler(io.Discard, nil)), PublishSettle: []time.Duration{time.Hour}})
+	if _, err := p.Drafts(context.Background(), core.Job{}, []publish.Draft{{Body: "x"}}); err == nil {
+		t.Fatal("want the publish error")
+	}
+	if n := gl.Calls("ListDiscussions"); n != 0 || len(gl.Drafts) != 0 {
+		t.Fatalf("reads %d, drafts %d", n, len(gl.Drafts))
 	}
 }

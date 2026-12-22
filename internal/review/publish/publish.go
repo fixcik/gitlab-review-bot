@@ -87,9 +87,14 @@ func (p *Publisher) Drafts(ctx context.Context, job core.Job, ds []Draft) (creat
 	}
 	if err := p.env.GitLab.PublishDraftNotes(ctx, job.ProjectID, job.MRIID); err != nil {
 		log.Error("review: publish draft notes", "err", err)
-		found := p.settled(ctx, job, ds, created, since)
-		if derr := p.env.GitLab.DeleteDraftNotes(ctx, job.ProjectID, job.MRIID); derr != nil {
-			log.Warn("review: delete unpublished drafts", "err", derr)
+		found := make([]bool, len(ds))
+		if !refused(err) {
+			found = p.settled(ctx, job, ds, created, since)
+		}
+		if !slices.Equal(found, created) {
+			if derr := p.env.GitLab.DeleteDraftNotes(ctx, job.ProjectID, job.MRIID); derr != nil {
+				log.Warn("review: delete unpublished drafts", "err", derr)
+			}
 		}
 		if !slices.Contains(found, true) {
 			return created, err

@@ -2,12 +2,21 @@ package publish
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/fixcik/gitlab-review-bot/internal/core"
 	"github.com/fixcik/gitlab-review-bot/internal/review/jobctx"
 )
+
+// refused reports a publish GitLab turned down (a 4xx): nothing will appear,
+// so there is nothing to wait for.
+func refused(err error) bool {
+	var r interface{ Refused() bool }
+	return errors.As(err, &r) && r.Refused()
+}
 
 // defaultSettle are the pauses before the looks at the MR after a failed
 // bulk publish (env.PublishSettle overrides them).
@@ -46,12 +55,10 @@ func (p *Publisher) settled(ctx context.Context, job core.Job, ds []Draft, creat
 				}
 			}
 		}
-		missing := false
 		for i, d := range ds {
 			found[i] = created[i] && posted[strings.TrimSpace(d.Body)]
-			missing = missing || created[i] && !found[i]
 		}
-		if !missing {
+		if slices.Equal(found, created) {
 			break
 		}
 	}

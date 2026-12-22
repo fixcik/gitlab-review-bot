@@ -43,8 +43,6 @@ type FakeGitLab struct {
 	// through (a GitLab that publishes but does not answer in time).
 	PublishErr      error
 	PublishDelivers int
-	PublishCalls    int
-	ListErr         error // ListDiscussions fails
 	Diffs           []core.FileDiff
 	Discussions     []core.Discussion
 	RepoConfig      string // "" -> ErrNotFound
@@ -163,9 +161,6 @@ func (g *FakeGitLab) GetMRDiffs(_ context.Context, p, i int64) ([]core.FileDiff,
 func (g *FakeGitLab) ListDiscussions(context.Context, int64, int64) ([]core.Discussion, error) {
 	g.Mu.Lock()
 	defer g.Mu.Unlock()
-	if g.ListErr != nil {
-		return nil, g.ListErr
-	}
 	out := make([]core.Discussion, len(g.Discussions))
 	copy(out, g.Discussions)
 	return out, nil
@@ -196,7 +191,6 @@ func (g *FakeGitLab) CreateDraftNote(_ context.Context, _, _ int64, body string,
 func (g *FakeGitLab) PublishDraftNotes(context.Context, int64, int64) error {
 	g.Mu.Lock()
 	defer g.Mu.Unlock()
-	g.PublishCalls++
 	out := g.Drafts
 	if g.PublishErr != nil {
 		out = out[:min(g.PublishDelivers, len(out))]
@@ -211,6 +205,7 @@ func (g *FakeGitLab) PublishDraftNotes(context.Context, int64, int64) error {
 		}
 	}
 	if g.PublishErr != nil {
+		g.Drafts = g.Drafts[len(out):] // what got through is no longer a draft
 		return g.PublishErr
 	}
 	g.Drafts = nil
