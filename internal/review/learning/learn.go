@@ -35,11 +35,14 @@ const ExtractSchema = `{
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["learn", "rule", "scope", "reason", "question", "dismiss", "duplicate_of"],
+  "required": ["learn", "rule", "scope", "basis", "quote", "opt_out", "reason", "question", "dismiss", "duplicate_of"],
   "properties": {
     "learn": {"type": "boolean", "description": "True only if the reply contains a durable, reusable review rule."},
     "rule": {"type": "string", "description": "One short imperative sentence usable as reviewer guidance; empty when learn is false."},
     "scope": {"type": "string", "enum": ["project", "global"], "description": "project = only this repository; global = any repository of the team."},
+    "basis": {"type": "string", "enum": ["convention", "external_fact", "repo_fact", "this_case"], "description": "What the rule rests on: a team convention for future reviews, a fact the repository does not show, a fact checkable in the repository, or a decision about this place or merge request."},
+    "quote": {"type": "string", "description": "The phrase of the new reply that states the convention or the external fact, copied verbatim; empty when learn is false."},
+    "opt_out": {"type": "boolean", "description": "True when the new reply asks the bot not to remember it or not to make a rule of it."},
     "reason": {"type": "string", "description": "One sentence: why this is (or is not) a rule."},
     "dismiss": {"type": "boolean", "description": "True when the new reply, written by a team member, says THIS remark of the bot is not a problem, is acceptable, can be ignored or will not be fixed (for example 'не страшно', 'так и задумано', 'wontfix'): a decision about this remark, not necessarily a reusable rule. False for questions, acknowledgements, promises to fix, jokes and replies about something else."},
     "duplicate_of": {"type": "integer", "description": "The number of a known rule (from the list in the prompt) that says the same thing as the new rule, in other words or for a narrower case; 0 when the rule is new or the list is empty."},
@@ -54,6 +57,13 @@ type ExtractOutput struct {
 	Rule   string `json:"rule"`
 	Scope  string `json:"scope"`
 	Reason string `json:"reason"`
+	// Basis and Quote: what the rule rests on and the reply's words saying it
+	// (ruleRefusal decides by them whether a reply's rule is saved).
+	Basis string `json:"basis"`
+	Quote string `json:"quote"`
+	// OptOut: the reply asks not to be remembered; nothing is learned from
+	// it, the answer to its question included.
+	OptOut bool `json:"opt_out"`
 	// Question: the reply asks the bot something (with or without a rule in
 	// it); the job is then also answered as a chat question (Feature.Chat).
 	Question bool `json:"question"`
@@ -166,6 +176,14 @@ func (l *Feature) HandleThreadReply(ctx context.Context, job core.Job) error {
 		return nil
 	}
 	rule := learn.CleanRule(out.Rule)
+	// Set on the job: the chat answer to a question in this reply learns nothing either.
+	job.NoLearn = out.OptOut
+	if out.Learn {
+		if why := out.refusal(marker.StripNoteMarkers(note.Body)); why != "" {
+			log.Info("learn: rule refused", "why", why, "rule", rule, "reason", out.Reason)
+			out.Learn = false
+		}
+	}
 	dismiss := func() error {
 		if out.Dismiss && l.Dismiss != nil {
 			// "не страшно": the remark's blocking is lifted (see Reviewer.dismissThread).
@@ -292,7 +310,7 @@ func trivialReply(body string) bool {
 // scratch directory, committing booked (reserveLearn; the author's
 // UsageLearn run).
 func (l *Feature) runLearn(ctx context.Context, job core.Job, booked core.Reservation, prompt, lang string) (*ExtractOutput, error) {
-	sys, err := prompts.Render(extractSystemTmpl, prompts.System{Language: lang})
+	sys, err := prompts.Render(extractSystemTmpl, extractSystem(lang))
 	if err != nil {
 		return nil, fmt.Errorf("render extract system prompt: %w", err)
 	}
@@ -354,11 +372,19 @@ func (l *Feature) rememberedMsg(rule learn.Rule, created bool) string {
 		verb, rule.ID, scopeText(rule), strings.TrimRight(rule.Text, ". "), l.env.Mention(), rule.ID)
 }
 
+type extractSystemData struct{ Language, Bar string }
+
+func extractSystem(lang string) extractSystemData {
+	return extractSystemData{Language: lang, Bar: ruleBar}
+}
+
 var extractSystemTmpl = template.Must(template.New("learn-system").Funcs(prompts.Funcs).Parse(
 	`You maintain the list of review rules of a software team. A code review bot posted a remark in a GitLab merge request and team members replied in the thread. Decide whether the replies contain a durable, reusable review rule for the bot.
 
 Rules:
-- Learn ONLY when a person explains why the bot's remark is wrong or irrelevant for this code base (for example "это не баг, ретраи делает API-шлюз"), or states a team convention or constraint that should guide future reviews.
+- {{.Bar}} Set "learn" to true only when the NEW reply gives such a basis, and name it in "basis".
+- "quote": copy verbatim from the new reply the phrase that states the convention or the external fact; empty when learn is false.
+- Set "opt_out" to true when the new reply asks the bot not to remember it or not to make a rule of it; then "learn" is false. Such a request is not a question: "question" stays false unless the reply also asks something else.
 - Set "dismiss" to true when the new reply says THIS remark of the bot is not a problem, is acceptable, can be ignored or will not be fixed ("не страшно", "так и задумано", "оставим как есть", "wontfix"); it is a decision about this remark and does not need to be a reusable rule. Otherwise false. It is independent of "learn" and "question".
 - Set "question" to true when the new reply is a question or request addressed to the review bot itself ("ты уверен?", "почему?", "покажи пример") that a person expects to be answered; otherwise false. It is independent of "learn": a reply can carry a rule and a question at once (both are true).
 - Do NOT learn from acknowledgements ("ok", "fixed", "thanks", "исправил"), questions, insults, jokes, promises to fix later, or one-off decisions about this particular merge request ("в этом MR не будем", "сделаем потом").

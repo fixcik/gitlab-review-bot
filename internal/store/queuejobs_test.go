@@ -14,6 +14,7 @@ import (
 // notStored are the core.Job fields the job table deliberately leaves out.
 var notStored = map[string]bool{
 	"TraceParent": true, // a restored job has no link to the event's trace (documented on core.Job)
+	"NoLearn":     true, // set by the reply handler while the job runs, never enqueued with it
 }
 
 // fullJob sets every core.Job field to a non-zero value (reflection, so a
@@ -25,7 +26,7 @@ func fullJob(t *testing.T) core.Job {
 		UserID: 9, Username: "dev", DiscussionID: "d1", NoteID: 1001, Question: "why?", ForceFull: true,
 		Pipeline: &core.PipelineRef{ID: 5, Ref: "main", SHA: "def", Status: "failed", Main: true, DefaultBranch: "main",
 			Source: "push", At: at.Add(-time.Minute)},
-		EnqueuedAt: at, TraceParent: "00-x-y-01"}
+		EnqueuedAt: at, TraceParent: "00-x-y-01", NoLearn: true}
 	v := reflect.ValueOf(j)
 	for i := 0; i < v.NumField(); i++ {
 		if v.Field(i).IsZero() {

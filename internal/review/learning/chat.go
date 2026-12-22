@@ -17,6 +17,8 @@ import (
 type chatLearning struct {
 	Rule  string `json:"rule"`
 	Scope string `json:"scope"`
+	Basis string `json:"basis"`
+	Quote string `json:"quote"`
 }
 
 // ChatLearnOn reports whether the chat run may propose a rule: learning on
@@ -39,8 +41,9 @@ func ChatLearnNote(on bool, lang string) string {
 	if !on {
 		return ""
 	}
-	return "\n- Only when this thread was started by you (the review bot: the first note of the discussion is yours): if the user disagrees with your remark and explains why it is wrong or irrelevant for this code base, or states a durable team convention or constraint, ALSO fill \"learning\" with a short imperative review rule in " + lang +
-		" (e.g. \"Не требуй ретраев для вызовов через API-шлюз: ретраи делает шлюз.\") and its scope: \"project\" if it is specific to this repository, \"global\" if it applies to any repository of the team. Omit \"learning\" in threads you did not start, for questions, thanks, one-off decisions or when unsure. Never put secrets, tokens or URLs with credentials into a rule."
+	return "\n- Only when this thread was started by you (the review bot: the first note of the discussion is yours): if the user's message gives a basis for a review rule, ALSO fill \"learning\" with a short imperative rule in " + lang +
+		" (e.g. \"Не требуй ретраев для вызовов через API-шлюз: ретраи делает шлюз.\"), its scope (\"project\" if it is specific to this repository, \"global\" if it applies to any repository of the team), \"basis\" and \"quote\": the user's phrase stating it, copied verbatim. " + ruleBar +
+		" Omit \"learning\" then, in threads you did not start, for questions and thanks, and when the user asks not to remember it (then also set \"opt_out\" to true). Never put secrets, tokens or URLs with credentials into a rule."
 }
 
 // ChatSchemaFor returns ChatSchema, extended with the optional "learning"
@@ -50,14 +53,17 @@ func ChatSchemaFor(on bool) string {
 		return jsonschema.Chat
 	}
 	out, err := jsonschema.EditProps(jsonschema.Chat, func(props map[string]any) bool {
+		props["opt_out"] = map[string]any{"type": "boolean", "description": "True when the user's message asks not to remember it or not to make a rule of it."}
 		props["learning"] = map[string]any{
 			"type":                 "object",
 			"additionalProperties": false,
-			"required":             []string{"rule", "scope"},
+			"required":             []string{"rule", "scope", "basis", "quote"},
 			"description":          "Optional, only in a thread started by you (the review bot): a team review rule learned from the user's explanation in this thread.",
 			"properties": map[string]any{
 				"rule":  map[string]any{"type": "string", "description": "One short imperative sentence usable as reviewer guidance."},
 				"scope": map[string]any{"type": "string", "enum": []string{learn.ScopeProject, learn.ScopeGlobal}},
+				"basis": map[string]any{"type": "string", "enum": []string{BasisConvention, BasisExternalFact, BasisRepoFact, BasisThisCase}},
+				"quote": map[string]any{"type": "string", "description": "The user's phrase stating the convention or the external fact, copied verbatim."},
 			},
 		}
 		return true
@@ -71,17 +77,22 @@ func ChatSchemaFor(on bool) string {
 // LearnFromChat stores the chat answer's "learning" (if any) and returns the
 // text to append to the reply ("" when nothing was learned).
 func (l *Feature) LearnFromChat(ctx context.Context, job core.Job, mr *core.MergeRequest, raw string, on bool) string {
-	if !on || raw == "" {
+	if !on || raw == "" || job.NoLearn {
 		return ""
 	}
 	var wrap struct {
 		Learning *chatLearning `json:"learning"`
+		OptOut   bool          `json:"opt_out"`
 	}
-	if err := jsonschema.UnmarshalStrict(raw, &wrap); err != nil || wrap.Learning == nil {
+	if err := jsonschema.UnmarshalStrict(raw, &wrap); err != nil || wrap.Learning == nil || wrap.OptOut {
 		return ""
 	}
 	rule := learn.CleanRule(wrap.Learning.Rule)
 	if rule == "" {
+		return ""
+	}
+	if why := ruleRefusal(wrap.Learning.Basis, wrap.Learning.Quote, job.Question); why != "" {
+		l.env.Log.Info("learn: chat rule refused", "mr", job.MRKey(), "why", why, "rule", rule)
 		return ""
 	}
 	saved, created, err := l.addNoteRule(ctx, job, mr, wrap.Learning.Scope, rule)

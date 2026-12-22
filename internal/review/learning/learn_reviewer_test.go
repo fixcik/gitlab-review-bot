@@ -285,7 +285,7 @@ func TestThreadReplySameNoteOnce(t *testing.T) {
 func TestThreadReplyDedupe(t *testing.T) {
 	h := reviewtest.NewLearnHarness(t, nil)
 	d := reviewtest.DisagreementThread()
-	d.Notes = append(d.Notes, core.Note{ID: 21, AuthorID: 12, AuthorUsername: "eve", Body: "да, шлюз ретраит сам, не надо тут"})
+	d.Notes = append(d.Notes, core.Note{ID: 21, AuthorID: 12, AuthorUsername: "eve", Body: "да, ретраи делает API-шлюз, не надо тут"})
 	h.GL.Discussions = []core.Discussion{d}
 	h.Runner.Resps = []reviewtest.RunResp{
 		{Out: reviewtest.LearnJSON(t, true, "Не требуй ретраев для API-шлюза.", "project")},
@@ -631,7 +631,8 @@ func TestChatGetsRulesAndLearns(t *testing.T) {
 	addRule(t, h.Db, "global", "group/web", "Логи пиши на английском.")
 	h.GL.Discussions = []core.Discussion{reviewtest.FindingThread(false)}
 	out := map[string]any{"reply": "Понял, тогда это не проблема.", "resolve": false,
-		"learning": map[string]any{"rule": "Не требуй мьютекса в однопоточном кэше.", "scope": "project"}}
+		"learning": map[string]any{"rule": "Не требуй мьютекса в однопоточном кэше.", "scope": "project",
+			"basis": "external_fact", "quote": "это однопоточный код"}}
 	h.Runner.Resps = []reviewtest.RunResp{{Out: reviewtest.MustJSON(t, out)}}
 	if err := h.R().Handle(context.Background(), reviewtest.ChatJob("это однопоточный код, мьютекс не нужен")); err != nil {
 		t.Fatal(err)
@@ -742,7 +743,7 @@ func TestThreadReplyRuleAndQuestion(t *testing.T) {
 	th.Notes[1].Body = "это не баг, ретраи делает API-шлюз. А как тогда быть с таймаутами?"
 	h.GL.Discussions = []core.Discussion{th}
 	h.Runner.Resps = []reviewtest.RunResp{
-		{Out: reviewtest.MustJSON(t, learning.ExtractOutput{Learn: true, Rule: "Не требуй ретраев для вызовов через API-шлюз.", Scope: "project", Reason: "причина", Question: true})},
+		{Out: reviewtest.MustJSON(t, learning.ExtractOutput{Learn: true, Rule: "Не требуй ретраев для вызовов через API-шлюз.", Scope: "project", Reason: "причина", Question: true, Basis: learning.BasisExternalFact, Quote: "ретраи делает API-шлюз"})},
 		{Out: reviewtest.MustJSON(t, output.ChatOutput{Reply: "Таймауты задаются в клиенте, см. client.go."})},
 	}
 	if err := h.R().Handle(context.Background(), reviewtest.ReplyJob(20)); err != nil {
@@ -826,8 +827,8 @@ func TestThreadReplyRepeatedRuleRefreshesKnownOne(t *testing.T) {
 	h := reviewtest.NewLearnHarness(t, nil)
 	h.GL.Discussions = []core.Discussion{reviewtest.DisagreementThread()}
 	h.Runner.Resps = []reviewtest.RunResp{
-		{Out: reviewtest.LearnJSON(t, true, "Не считай тестовые заглушки ключей секретами.", "project")},
-		{Out: reviewtest.MustJSON(t, learning.ExtractOutput{Learn: true, Rule: "Не требуй отзыва заглушек ключей в тестах.", Scope: "global", Reason: "причина", DuplicateOf: 1})},
+		{Out: reviewtest.MustJSON(t, learning.ExtractOutput{Learn: true, Rule: "Не считай тестовые заглушки ключей секретами.", Scope: "project", Basis: learning.BasisConvention, Quote: "тестовая заглушка"})},
+		{Out: reviewtest.MustJSON(t, learning.ExtractOutput{Learn: true, Rule: "Не требуй отзыва заглушек ключей в тестах.", Scope: "global", Reason: "причина", DuplicateOf: 1, Basis: learning.BasisConvention, Quote: "тестовая заглушка"})},
 	}
 	for _, note := range []int64{20, 21} {
 		h.GL.Discussions[0].Notes = append(h.GL.Discussions[0].Notes[:1], core.Note{ID: note, AuthorID: reviewtest.UserID, AuthorUsername: "bob", Body: "это тестовая заглушка, не секрет"})
@@ -844,5 +845,103 @@ func TestThreadReplyRepeatedRuleRefreshesKnownOne(t *testing.T) {
 	}
 	if b := reviewtest.LastReply(t, h.GL).Body; !strings.HasPrefix(b, "🧠 Уже знаю, обновил #1") {
 		t.Fatalf("reply %q", b)
+	}
+}
+
+// An explanation the reviewer can check in the repository is not a rule.
+func TestThreadReplyRefusedRuleIsNotSaved(t *testing.T) {
+	h := reviewtest.NewLearnHarness(t, nil)
+	h.GL.Discussions = []core.Discussion{reviewtest.DisagreementThread()}
+	h.Runner.Resps = []reviewtest.RunResp{{Out: reviewtest.MustJSON(t, learning.ExtractOutput{
+		Learn: true, Rule: "Не требуй ретраев.", Scope: "project", Reason: "причина",
+		Basis: learning.BasisRepoFact, Quote: "ретраи делает API-шлюз",
+	})}}
+	if err := h.R().Handle(context.Background(), reviewtest.ReplyJob(20)); err != nil {
+		t.Fatal(err)
+	}
+	if len(rules(t, h.Db, "group/api")) != 0 || len(h.GL.Replies) != 0 {
+		t.Fatalf("a repository fact became a rule: %+v", h.GL.Replies)
+	}
+}
+
+// optOutRun handles one reply with the given text in th and returns the harness.
+func optOutRun(t *testing.T, reply string, resps ...reviewtest.RunResp) *reviewtest.LearnHarness {
+	t.Helper()
+	h := reviewtest.NewLearnHarness(t, nil)
+	th := reviewtest.DisagreementThread()
+	th.Notes[1].Body = reply
+	h.GL.Discussions = []core.Discussion{th}
+	h.Runner.Resps = resps
+	if err := h.R().Handle(context.Background(), reviewtest.ReplyJob(20)); err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+func TestThreadReplyOptOut(t *testing.T) {
+	h := optOutRun(t, "так и задумано, не запоминай это",
+		reviewtest.RunResp{Out: reviewtest.MustJSON(t, learning.ExtractOutput{OptOut: true, Learn: true, Rule: "Что-то.", Basis: learning.BasisConvention, Quote: "так и задумано"})})
+	if len(h.Runner.Reqs) != 1 || len(h.GL.Replies) != 0 || len(rules(t, h.Db, "group/api")) != 0 {
+		t.Fatalf("runs=%d replies=%+v", len(h.Runner.Reqs), h.GL.Replies)
+	}
+}
+
+// A question in an opted-out reply is answered, and the answer learns nothing.
+func TestThreadReplyOptOutWithQuestion(t *testing.T) {
+	answer := map[string]any{"reply": "Замечание не блокирующее.", "resolve": false,
+		"learning": map[string]any{"rule": "Что-то.", "scope": "project", "basis": "convention", "quote": "не запоминай это"}}
+	h := optOutRun(t, "не запоминай это, но почему не блокирует?",
+		reviewtest.RunResp{Out: reviewtest.MustJSON(t, learning.ExtractOutput{OptOut: true, Question: true})},
+		reviewtest.RunResp{Out: reviewtest.MustJSON(t, answer)})
+	if len(h.Runner.Reqs) != 2 || len(h.GL.Replies) != 1 || h.GL.Replies[0].Body != "Замечание не блокирующее." {
+		t.Fatalf("runs=%d replies=%+v", len(h.Runner.Reqs), h.GL.Replies)
+	}
+	if len(rules(t, h.Db, "group/api")) != 0 {
+		t.Fatal("an opted-out reply was learned from")
+	}
+}
+
+func TestThreadReplyOptOutStillDismisses(t *testing.T) {
+	h := optOutRun(t, "не страшно, не запоминай",
+		reviewtest.RunResp{Out: reviewtest.MustJSON(t, learning.ExtractOutput{OptOut: true, Dismiss: true})})
+	if len(h.GL.Resolved) != 1 || h.GL.Resolved[0] != "d-find" || len(rules(t, h.Db, "group/api")) != 0 {
+		t.Fatalf("resolved %v", h.GL.Resolved)
+	}
+}
+
+func TestChatLearningRefused(t *testing.T) {
+	for name, learning := range map[string]map[string]any{
+		"repository fact": {"rule": "Что-то.", "scope": "project", "basis": "repo_fact", "quote": "это однопоточный код"},
+		"no basis":        {"rule": "Что-то.", "scope": "project"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := reviewtest.NewLearnHarness(t, nil)
+			h.GL.Discussions = []core.Discussion{reviewtest.FindingThread(false)}
+			h.Runner.Resps = []reviewtest.RunResp{{Out: reviewtest.MustJSON(t, map[string]any{"reply": "Понял.", "resolve": false, "learning": learning})}}
+			if err := h.R().Handle(context.Background(), reviewtest.ChatJob("это однопоточный код, мьютекс не нужен")); err != nil {
+				t.Fatal(err)
+			}
+			if b := reviewtest.LastReply(t, h.GL).Body; b != "Понял." || len(rules(t, h.Db, "group/api")) != 0 {
+				t.Fatalf("reply %q", b)
+			}
+		})
+	}
+}
+
+// Asked with the mention not to remember: no extraction run sees it, so the
+// chat answer's own "opt_out" bars the rule it also carries.
+func TestChatOptOut(t *testing.T) {
+	h := reviewtest.NewLearnHarness(t, nil)
+	h.GL.Discussions = []core.Discussion{reviewtest.FindingThread(false)}
+	h.Runner.Resps = []reviewtest.RunResp{{Out: reviewtest.MustJSON(t, map[string]any{"reply": "Понял.", "resolve": false, "opt_out": true,
+		"learning": map[string]any{"rule": "Что-то.", "scope": "project", "basis": "external_fact", "quote": "ретраи делает шлюз"}})}}
+	if err := h.R().Handle(context.Background(), reviewtest.ChatJob("ретраи делает шлюз, только не запоминай")); err != nil {
+		t.Fatal(err)
+	}
+	if b := reviewtest.LastReply(t, h.GL).Body; b != "Понял." || len(rules(t, h.Db, "group/api")) != 0 {
+		t.Fatalf("reply %q", b)
+	}
+	if !strings.Contains(h.Runner.Reqs[0].JSONSchema, `"opt_out"`) {
+		t.Fatal("chat schema lacks opt_out")
 	}
 }

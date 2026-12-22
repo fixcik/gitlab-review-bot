@@ -75,5 +75,6 @@ func DisagreementThread() core.Discussion {
 }
 
 func LearnJSON(t *testing.T, learnIt bool, rule, scope string) string {
-	return MustJSON(t, learning.ExtractOutput{Learn: learnIt, Rule: rule, Scope: scope, Reason: "причина"})
+	return MustJSON(t, learning.ExtractOutput{Learn: learnIt, Rule: rule, Scope: scope, Reason: "причина",
+		Basis: learning.BasisExternalFact, Quote: "ретраи делает API-шлюз"})
 }

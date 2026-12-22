@@ -261,6 +261,10 @@ type Job struct {
 	// Question is the text after the mention for JobChat.
 	Question string
 
+	// NoLearn: the reply behind this job asked not to be remembered, so its
+	// answer learns no rule. Set while the job runs, not persisted.
+	NoLearn bool
+
 	// ForceFull is set for auto reviews that must be full (Draft -> Ready).
 	ForceFull bool
 
