@@ -43,7 +43,7 @@ func ChatLearnNote(on bool, lang string) string {
 	}
 	return "\n- Only when this thread was started by you (the review bot: the first note of the discussion is yours): if the user's message gives a basis for a review rule, ALSO fill \"learning\" with a short imperative rule in " + lang +
 		" (e.g. \"Не требуй ретраев для вызовов через API-шлюз: ретраи делает шлюз.\"), its scope (\"project\" if it is specific to this repository, \"global\" if it applies to any repository of the team), \"basis\" and \"quote\": the user's phrase stating it, copied verbatim. " + ruleBar +
-		" Omit \"learning\" then, in threads you did not start, for questions and thanks, and when the user asks not to remember it. Never put secrets, tokens or URLs with credentials into a rule."
+		" Omit \"learning\" then, in threads you did not start, for questions and thanks, and when the user asks not to remember it (then also set \"opt_out\" to true). Never put secrets, tokens or URLs with credentials into a rule."
 }
 
 // ChatSchemaFor returns ChatSchema, extended with the optional "learning"
@@ -53,6 +53,7 @@ func ChatSchemaFor(on bool) string {
 		return jsonschema.Chat
 	}
 	out, err := jsonschema.EditProps(jsonschema.Chat, func(props map[string]any) bool {
+		props["opt_out"] = map[string]any{"type": "boolean", "description": "True when the user's message asks not to remember it or not to make a rule of it."}
 		props["learning"] = map[string]any{
 			"type":                 "object",
 			"additionalProperties": false,
@@ -81,8 +82,9 @@ func (l *Feature) LearnFromChat(ctx context.Context, job core.Job, mr *core.Merg
 	}
 	var wrap struct {
 		Learning *chatLearning `json:"learning"`
+		OptOut   bool          `json:"opt_out"`
 	}
-	if err := jsonschema.UnmarshalStrict(raw, &wrap); err != nil || wrap.Learning == nil {
+	if err := jsonschema.UnmarshalStrict(raw, &wrap); err != nil || wrap.Learning == nil || wrap.OptOut {
 		return ""
 	}
 	rule := learn.CleanRule(wrap.Learning.Rule)

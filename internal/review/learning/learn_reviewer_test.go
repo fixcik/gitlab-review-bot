@@ -927,3 +927,21 @@ func TestChatLearningRefused(t *testing.T) {
 		})
 	}
 }
+
+// Asked with the mention not to remember: no extraction run sees it, so the
+// chat answer's own "opt_out" bars the rule it also carries.
+func TestChatOptOut(t *testing.T) {
+	h := reviewtest.NewLearnHarness(t, nil)
+	h.GL.Discussions = []core.Discussion{reviewtest.FindingThread(false)}
+	h.Runner.Resps = []reviewtest.RunResp{{Out: reviewtest.MustJSON(t, map[string]any{"reply": "Понял.", "resolve": false, "opt_out": true,
+		"learning": map[string]any{"rule": "Что-то.", "scope": "project", "basis": "external_fact", "quote": "ретраи делает шлюз"}})}}
+	if err := h.R().Handle(context.Background(), reviewtest.ChatJob("ретраи делает шлюз, только не запоминай")); err != nil {
+		t.Fatal(err)
+	}
+	if b := reviewtest.LastReply(t, h.GL).Body; b != "Понял." || len(rules(t, h.Db, "group/api")) != 0 {
+		t.Fatalf("reply %q", b)
+	}
+	if !strings.Contains(h.Runner.Reqs[0].JSONSchema, `"opt_out"`) {
+		t.Fatal("chat schema lacks opt_out")
+	}
+}

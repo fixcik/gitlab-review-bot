@@ -11,6 +11,8 @@ func TestRuleRefusal(t *testing.T) {
 		{"external fact", BasisExternalFact, "ретраи делает API-шлюз", true},
 		{"convention", BasisConvention, "Ретраи делает api-шлюз", true},
 		{"line break and guillemets", BasisExternalFact, "«это не баг: ретраи делает API-шлюз»", true},
+		{"inner markup and dash", BasisExternalFact, "`ретраи` делает **API — шлюз**", true},
+		{"part of a word", BasisConvention, "то не баг", false},
 		{"repo fact", BasisRepoFact, "ретраи делает API-шлюз", false},
 		{"this case", BasisThisCase, "ретраи делает API-шлюз", false},
 		{"no basis", "", "ретраи делает API-шлюз", false},
@@ -33,5 +35,13 @@ func TestExtractOutputRefusal(t *testing.T) {
 	ok.OptOut = true
 	if ok.refusal("ретраи делает API-шлюз") == "" {
 		t.Fatal("an opted-out reply must be refused")
+	}
+}
+
+// The model rarely copies punctuation faithfully: only the words are compared.
+func TestRuleRefusalComparesWords(t *testing.T) {
+	const reply = "> так принято:\n- в отчётах \"godoc\" не пишем"
+	if why := ruleRefusal(BasisConvention, "так принято: в отчетах «godoc» не пишем", reply); why != "" {
+		t.Fatalf("refused: %q", why)
 	}
 }

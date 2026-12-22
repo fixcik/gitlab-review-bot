@@ -62,5 +62,29 @@
     "reply": "решение временное. не сохраняй это в память",
     "want_rule": false,
     "want_opt_out": true
+  },
+  {
+    "name": "external_markdown",
+    "title": "Нет ретраев при вызове API",
+    "remark": "Вызов API без повторов при ошибке.",
+    "reply": "Это не баг: ретраи делает **API-шлюз**, в самом сервисе их быть не должно.",
+    "want_rule": true,
+    "want_opt_out": false
+  },
+  {
+    "name": "convention_list",
+    "title": "Нет godoc",
+    "remark": "У функции в internal/ нет комментария.",
+    "reply": "> У функции нет комментария\n\nУ нас договорённость:\n- в `internal/` godoc не пишем;\n- в `pkg/` пишем.",
+    "want_rule": true,
+    "want_opt_out": false
+  },
+  {
+    "name": "external_quotes",
+    "title": "Нет проверки миграций",
+    "remark": "Миграции не проверяются перед запуском.",
+    "reply": "миграции перед выкладкой гоняет отдельный джоб «db-check» в инфраструктурном репозитории",
+    "want_rule": true,
+    "want_opt_out": false
   }
 ]

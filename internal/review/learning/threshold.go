@@ -5,8 +5,7 @@ package learning
 
 import (
 	"strings"
-
-	"github.com/fixcik/gitlab-review-bot/internal/learn"
+	"unicode"
 )
 
 // What a proposed rule rests on. Only a team convention and a fact the
@@ -30,11 +29,11 @@ func ruleRefusal(basis, quote, reply string) string {
 	if basis != BasisConvention && basis != BasisExternalFact {
 		return "basis " + basis + " is not a convention or an external fact"
 	}
-	q := learn.NormalizeKey(quote)
-	if len(strings.Fields(q)) < minQuoteWords {
+	q := quoteWords(quote)
+	if len(q) < minQuoteWords {
 		return "no quoted phrase"
 	}
-	if !strings.Contains(learn.NormalizeKey(reply), q) {
+	if !strings.Contains(wordLine(quoteWords(reply)), wordLine(q)) {
 		return "the quoted phrase is not in the reply"
 	}
 	return ""
@@ -48,3 +47,13 @@ func (o ExtractOutput) refusal(reply string) string {
 	}
 	return ruleRefusal(o.Basis, o.Quote, reply)
 }
+
+// quoteWords are the words a quote is compared by: the model rarely copies
+// quotation marks, markdown, dashes or "ё" faithfully.
+func quoteWords(s string) []string {
+	s = strings.ReplaceAll(strings.ToLower(s), "ё", "е")
+	return strings.FieldsFunc(s, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+}
+
+// wordLine joins words so that a substring match is a whole-word match.
+func wordLine(words []string) string { return " " + strings.Join(words, " ") + " " }
