@@ -216,18 +216,19 @@ func (r *Reviewer) progressClear(ctx context.Context, rv *reviewRun) {
 }
 
 // progressDelete deletes the thread; one closed by a person stays. Replies
-// of people cannot be deleted: what is left of the thread is resolved.
+// of people cannot be deleted: such a thread is resolved first, and kept
+// whole (to be retried) when that fails.
 func (r *Reviewer) progressDelete(ctx context.Context, job core.Job, th *progressThread) {
 	if th == nil || th.resolved {
 		return
 	}
+	if th.replied {
+		if err := r.env.Resolve(ctx, job.ProjectID, job.MRIID, th.id); err != nil {
+			r.env.Log.Warn("review: resolve the progress thread", "mr", job.MRKey(), "err", err)
+			return
+		}
+	}
 	r.deleteNotes(ctx, job, th.noteIDs)
-	if !th.replied {
-		return
-	}
-	if err := r.env.Resolve(ctx, job.ProjectID, job.MRIID, th.id); err != nil {
-		r.env.Log.Warn("review: resolve what is left of the progress thread", "mr", job.MRKey(), "err", err)
-	}
 }
 
 // deleteNotes deletes the bot's notes, the first one of a thread last (a
@@ -249,8 +250,9 @@ func (r *Reviewer) progressFailed(ctx context.Context, rv *reviewRun, msg string
 	job := rv.job
 	key := job.MRKey()
 	defer r.progress.lock(key)()
-	if r.progress.newerQueued(key, cmpOr(job.HeadSHA, rv.head)) {
-		return
+	head := cmpOr(job.HeadSHA, rv.head)
+	if head == "" && r.progress.want[key] != "" || r.progress.newerQueued(key, head) {
+		return // the thread waits for a queued head
 	}
 	th, failures := r.progressScan(ctx, job)
 	r.progressDelete(ctx, job, th)

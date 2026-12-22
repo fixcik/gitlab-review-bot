@@ -466,3 +466,31 @@ func TestProgressUnansweredCommandFailureGetsComment(t *testing.T) {
 		t.Fatalf("notes %+v", failureNotes(h))
 	}
 }
+
+// The rest of a thread that cannot be resolved stays whole, to be retried.
+func TestProgressThreadStaysWholeWhenItCannotBeResolved(t *testing.T) {
+	h := progressHarness(t)
+	queued(h, reviewtest.AutoJob())
+	d := &h.GL.Discussions[0]
+	d.Notes = append(d.Notes, core.Note{ID: 555, AuthorID: reviewtest.UserID, Body: "wait"})
+	h.GL.ForbidResolve = true
+	h.Runner.Resps = []reviewtest.RunResp{{Err: context.DeadlineExceeded}}
+	_ = handle(t, h, reviewtest.AutoJob())
+	if len(progressThreads(h)) != 1 || len(h.GL.DeletedNotes) != 0 {
+		t.Fatalf("threads %d, deleted %v", len(progressThreads(h)), h.GL.DeletedNotes)
+	}
+}
+
+// A command that failed before reading the MR does not know its head: the
+// thread of a queued commit stays.
+func TestProgressThreadKeptWhenFailedHeadIsUnknown(t *testing.T) {
+	h := progressHarness(t)
+	gl := &reviewtest.FaultGitLab{FakeGitLab: h.GL}
+	h.Deps.GitLab = gl
+	queued(h, reviewtest.AutoJob())
+	gl.Fail = reviewtest.FailOn(errors.New("gitlab down"), "GetMR")
+	_ = handle(t, h, reviewtest.ManualJob(core.JobReview))
+	if len(progressThreads(h)) != 1 {
+		t.Fatalf("threads %d", len(progressThreads(h)))
+	}
+}

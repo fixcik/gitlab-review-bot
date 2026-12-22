@@ -12,6 +12,7 @@ import (
 	"github.com/fixcik/gitlab-review-bot/internal/core"
 	"github.com/fixcik/gitlab-review-bot/internal/gitlab"
 	"github.com/fixcik/gitlab-review-bot/internal/review/env"
+	"github.com/fixcik/gitlab-review-bot/internal/review/marker"
 	"github.com/fixcik/gitlab-review-bot/internal/review/publish"
 	"github.com/fixcik/gitlab-review-bot/internal/review/reviewtest"
 )
@@ -79,5 +80,22 @@ func TestDraftsRefusedPublishDoesNotWait(t *testing.T) {
 	}
 	if n := gl.Calls("ListDiscussions"); n != 0 || len(gl.Drafts) != 0 {
 		t.Fatalf("reads %d, drafts %d", n, len(gl.Drafts))
+	}
+}
+
+// An identical note of a thread closed moments ago is not this batch's note,
+// and a blocking thread is never closed as a non-blocking one.
+func TestSettleAndResolveSkipWhatIsNotTheirs(t *testing.T) {
+	f := newFixture()
+	body := marker.Blocking + "\nsame"
+	f.gl.PublishErr = errors.New("timeout")
+	f.gl.Discussions = []core.Discussion{{ID: "closed", Resolved: true, Notes: []core.Note{{ID: 1, AuthorID: reviewtest.BotID, Body: body, CreatedAt: time.Now()}}}}
+	if created, err := f.p.Drafts(context.Background(), job(), []publish.Draft{{Body: body}}); err == nil {
+		t.Fatalf("created %v err %v", created, err)
+	}
+	f.gl.Discussions[0].Resolved = false
+	f.p.ResolveNonBlocking(context.Background(), job(), map[string]bool{"x": true}, "finding", func(string) (string, bool) { return "x", true })
+	if len(f.gl.Resolved) != 0 {
+		t.Fatalf("resolved %v", f.gl.Resolved)
 	}
 }

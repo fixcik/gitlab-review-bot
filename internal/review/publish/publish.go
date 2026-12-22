@@ -187,7 +187,7 @@ func (p *Publisher) ResolveNonBlocking(ctx context.Context, job core.Job, ids ma
 		return
 	}
 	for _, d := range ds {
-		if d.Resolved || len(d.Notes) == 0 || !p.env.IsBotNote(d.Notes[0]) {
+		if d.Resolved || len(d.Notes) == 0 || !p.env.IsBotNote(d.Notes[0]) || marker.HasBlocking(d.Notes[0].Body) {
 			continue
 		}
 		id, ok := idOf(d.Notes[0].Body)

@@ -49,6 +49,9 @@ func (p *Publisher) settled(ctx context.Context, job core.Job, ds []Draft, creat
 		}
 		posted := map[string]bool{}
 		for _, d := range discussions {
+			if d.Resolved {
+				continue // closed before: an earlier review's note
+			}
 			for _, n := range d.Notes {
 				if p.env.IsBotNote(n) && n.CreatedAt.After(since.Add(-clockSkew)) {
 					posted[strings.TrimSpace(n.Body)] = true
