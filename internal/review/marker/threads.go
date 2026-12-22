@@ -52,6 +52,9 @@ const TooBigThread = "<!-- reviewbot:too-big-gate -->"
 // project requires all threads to be resolved.
 const ProgressThread = "<!-- reviewbot:progress -->"
 
+// ReviewFailed heads the plain comment about an automatic review that failed.
+const ReviewFailed = "<!-- reviewbot:review-failed -->"
+
 // CIThreadPrefix starts the marker of the CI explanation thread.
 const CIThreadPrefix = "reviewbot:ci-explain"
 

@@ -316,13 +316,12 @@ func (c *Client) CreateDraftNote(ctx context.Context, projectID, mrIID int64, bo
 }
 
 // PublishDraftNotes publishes all of the current user's drafts on the MR.
-// Publishing is idempotent (already published drafts are gone), so server
-// errors are retried.
+// Not retried on 5xx or a timeout: GitLab may still be publishing, and a
+// second request posts the same notes again (publish.Drafts looks instead).
 func (c *Client) PublishDraftNotes(ctx context.Context, projectID, mrIID int64) error {
 	_, err := c.do(ctx, request{
-		method:            http.MethodPost,
-		u:                 c.endpoint(nil, mrSegs(projectID, mrIID, "draft_notes", "bulk_publish")...),
-		retryServerErrors: true,
+		method: http.MethodPost,
+		u:      c.endpoint(nil, mrSegs(projectID, mrIID, "draft_notes", "bulk_publish")...),
 	})
 	return err
 }

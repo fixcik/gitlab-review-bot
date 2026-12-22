@@ -10,6 +10,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"time"
 
 	"github.com/fixcik/gitlab-review-bot/internal/core"
 	"github.com/fixcik/gitlab-review-bot/internal/review/env"
@@ -43,9 +45,10 @@ type Draft struct {
 // own). PublishDraftNotes publishes ALL of the bot's drafts on the MR, so the
 // leftovers of an interrupted job are deleted first; then the batch is
 // created and published. created[i] reports whether ds[i] was created (a
-// failed one is left out and logged). err != nil: the publish failed and
-// nothing of the batch is published (its drafts are deleted again). An
-// empty batch, or one where every create failed, touches nothing.
+// failed one is left out and logged). A publish that failed but still posted
+// notes (see settled) succeeds, with created[i] true for those only; err !=
+// nil: nothing of the batch is in the MR. Unpublished drafts are deleted
+// again. An empty batch, or one where every create failed, touches nothing.
 func (p *Publisher) Drafts(ctx context.Context, job core.Job, ds []Draft) (created []bool, err error) {
 	ctx, tsp := tracing.Start(ctx, "review.publish.drafts")
 	defer func() {
@@ -69,6 +72,7 @@ func (p *Publisher) Drafts(ctx context.Context, job core.Job, ds []Draft) (creat
 	if err := p.env.GitLab.DeleteDraftNotes(ctx, job.ProjectID, job.MRIID); err != nil {
 		log.Warn("review: delete leftover drafts", "err", err)
 	}
+	since := time.Now()
 	n := 0
 	for i, d := range ds {
 		if _, err := p.env.GitLab.CreateDraftNote(ctx, job.ProjectID, job.MRIID, d.Body, d.Pos); err != nil {
@@ -83,10 +87,14 @@ func (p *Publisher) Drafts(ctx context.Context, job core.Job, ds []Draft) (creat
 	}
 	if err := p.env.GitLab.PublishDraftNotes(ctx, job.ProjectID, job.MRIID); err != nil {
 		log.Error("review: publish draft notes", "err", err)
+		found := p.settled(ctx, job, ds, created, since)
 		if derr := p.env.GitLab.DeleteDraftNotes(ctx, job.ProjectID, job.MRIID); derr != nil {
 			log.Warn("review: delete unpublished drafts", "err", derr)
 		}
-		return created, err
+		if !slices.Contains(found, true) {
+			return created, err
+		}
+		return found, nil
 	}
 	return created, nil
 }

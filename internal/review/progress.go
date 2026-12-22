@@ -4,8 +4,9 @@ package review
 // MR, opened the moment an automatic review is queued (before the debounce
 // and the queue), deleted when there is nothing left to wait for: the review
 // finished, or none is needed (a draft, a pause, a reviewed head ...). It
-// stays, with the reason, when the review failed, was postponed or did not
-// start (a merge conflict, the limits). It is not blocking by itself (no
+// stays, with the reason, when the review was postponed or did not start (a
+// merge conflict, the limits); a failed review replaces it with a plain
+// comment, deleted when a later review passes. It is not blocking by itself (no
 // marker.Blocking): it holds the merge only in a project that requires all
 // threads to be resolved. The bot never closes it, so a closed thread was
 // closed by a person: a deliberate override, the bot neither touches nor
@@ -82,6 +83,7 @@ type progressThread struct {
 	resolved bool   // closed by a person: the bot never closes it
 	last     string // the bot's newest note
 	noteIDs  []int64
+	replied  bool // somebody else wrote in it
 }
 
 // findProgressThread returns the newest progress thread of the bot (nil when
@@ -108,6 +110,7 @@ func (r *Reviewer) findProgressThread(ctx context.Context, job core.Job) *progre
 				th.last = n.Body
 				th.noteIDs = append(th.noteIDs, n.ID)
 			}
+			th.replied = th.replied || !n.System && !r.env.IsBotNote(n)
 		}
 		found = th
 	}
@@ -181,16 +184,71 @@ func (r *Reviewer) progressClear(ctx context.Context, rv *reviewRun) {
 		return
 	}
 	delete(r.progress.want, key)
-	th := r.findProgressThread(ctx, job)
+	r.progressDelete(ctx, job, r.findProgressThread(ctx, job))
+	r.deleteNotes(ctx, job, r.failureNotes(ctx, job))
+}
+
+// progressDelete deletes the thread; one closed by a person stays. Replies
+// of people cannot be deleted: what is left of the thread is resolved.
+func (r *Reviewer) progressDelete(ctx context.Context, job core.Job, th *progressThread) {
 	if th == nil || th.resolved {
 		return
 	}
-	// The first note goes last: a thread without notes is gone.
-	for i := len(th.noteIDs) - 1; i >= 0; i-- {
-		if err := r.env.GitLab.DeleteNote(ctx, job.ProjectID, job.MRIID, th.noteIDs[i]); err != nil {
-			r.env.Log.Warn("review: delete progress thread", "mr", key, "err", err)
+	r.deleteNotes(ctx, job, th.noteIDs)
+	if !th.replied {
+		return
+	}
+	resolve := r.env.GitLab.ResolveDiscussion
+	if r.env.Mod != nil {
+		resolve = r.env.Mod.ResolveDiscussion
+	}
+	if err := resolve(ctx, job.ProjectID, job.MRIID, th.id, true); err != nil {
+		r.env.Log.Warn("review: resolve what is left of the progress thread", "mr", job.MRKey(), "err", err)
+	}
+}
+
+// deleteNotes deletes the bot's notes, the first one of a thread last (a
+// thread without notes is gone).
+func (r *Reviewer) deleteNotes(ctx context.Context, job core.Job, ids []int64) {
+	for i := len(ids) - 1; i >= 0; i-- {
+		if err := r.env.GitLab.DeleteNote(ctx, job.ProjectID, job.MRIID, ids[i]); err != nil {
+			r.env.Log.Warn("review: delete progress note", "mr", job.MRKey(), "err", err)
 			return
 		}
+	}
+}
+
+// failureNotes are the comments of earlier failed reviews, oldest first.
+func (r *Reviewer) failureNotes(ctx context.Context, job core.Job) []int64 {
+	ds, err := r.env.GitLab.ListDiscussions(jobctx.WithFreshGitLab(ctx), job.ProjectID, job.MRIID)
+	if err != nil {
+		r.env.Log.Warn("review: list discussions for the failure comment", "mr", job.MRKey(), "err", err)
+		return nil
+	}
+	var ids []int64
+	for _, d := range ds {
+		if len(d.Notes) > 0 && r.env.IsBotNote(d.Notes[0]) && strings.Contains(marker.Header(d.Notes[0].Body), marker.ReviewFailed) {
+			ids = append(ids, d.Notes[0].ID)
+		}
+	}
+	return ids
+}
+
+// progressFailed replaces the thread of a failed review with a plain comment:
+// nothing to close by hand, and the merge is not held. A command is answered
+// already, so it gets no comment, unless it was typed in the thread (the
+// answer goes away with the bot's notes).
+func (r *Reviewer) progressFailed(ctx context.Context, job core.Job, msg string) {
+	defer r.progress.lock(job.MRKey())()
+	th := r.findProgressThread(ctx, job)
+	r.progressDelete(ctx, job, th)
+	answered := job.Kind.Manual() && (th == nil || th.id != job.DiscussionID)
+	if answered || len(r.failureNotes(ctx, job)) > 0 {
+		return // one comment until a review passes
+	}
+	text := mdtext.NeutralizeQuickActions(marker.ReviewFailed + "\n" + msg)
+	if _, err := r.env.GitLab.CreateNote(ctx, job.ProjectID, job.MRIID, text); err != nil {
+		r.env.Log.Warn("review: failure comment not posted", "mr", job.MRKey(), "err", err)
 	}
 }
 
@@ -239,8 +297,7 @@ func (r *Reviewer) progressFinish(ctx context.Context, rv *reviewRun, err error)
 			return strings.HasPrefix(last, prefixPostponed) && strings.HasSuffix(last, ": "+reason)
 		})
 	default:
-		msg := fmt.Sprintf(msgProgressFailed, failReason(ctx, err), r.env.Mention())
-		r.progressLeave(ctx, rv.job, msg, same(msg))
+		r.progressFailed(ctx, rv.job, fmt.Sprintf(msgProgressFailed, failReason(ctx, err), r.env.Mention()))
 	}
 }
 
