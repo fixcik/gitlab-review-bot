@@ -1493,8 +1493,8 @@ after `,` `:` `;` `—`). Kinds `core.JobPause`, `JobResume`, `JobIgnore`,
   `runStructured` run: dedicated system/user prompt (findings id, path:line,
   title, body shortened to 1000 runes, inside `<untrusted_findings>`),
   `checkSchema` (`findings[]{id, status: fixed|still_open, comment}`),
-  `Read/Grep/Glob` (read-only git built in), `claude.model` only (no no search subagent, no MCP: the analyzers its read tools serve are not
-  run), timeout `claude.timeout`. Parse: unknown ids dropped, first verdict
+  `Read/Grep/Glob` (read-only git built in), `claude.model` only (no search subagent,
+  no MCP: the analyzers its read tools serve are not run), timeout `claude.timeout`. Parse: unknown ids dropped, first verdict
   per id wins, missing id or unknown status = still open, no verdict for any
   id = invalid (one retry with the nudge). Apply: `fixed` -> `markFixed`
   (service token; Reporter fallback "Похоже, исправлено"; other resolve
@@ -1939,7 +1939,8 @@ visible instead of silent. Switch: `review.problems.enabled` (default true).
   per-report warnings, and a report without any changed file (running or failed
   pipelines are the MR's state, not a problem); `rc.missing` (related
   repositories); Jira `tc.failures`; `RunResult.MCPDropped`
-  (set by internal/claude when a run went without its MCP config) in `runStructured`; `openMCP` failures; the MCP
+  (set by internal/claude when a run went without its MCP config) in
+  `runStructured`; `openMCP` failures; the MCP
   fallback (CLI not connected, `mcp_fallback.go`); system map and
   phase B panics, errors and `SkipReason` (except "code extraction off");
   `diffcap.Cap` truncation; `invalidOutputError`; `collectMigrations` and
@@ -2449,7 +2450,7 @@ review.
 
 Runs with tools (review, chat, the verification run of findings and
 breaking changes) get `claude.model` (default sonnet; the verification run:
-`review.verify.model` when set) plus, via `review.withModels`:
+`review.verify.model` when set) plus, via `env.WithModels`:
 - `--agents {"code-search": {tools: [Read, Grep, Glob], model:
   <claude.search_model>}}` (default haiku), `--tools …,Task`,
   `--allowedTools … Task(code-search)` and explicit denies for the built-in
@@ -2461,8 +2462,7 @@ breaking changes) get `claude.model` (default sonnet; the verification run:
   same `--agents` value and `Task(deep-review)`. `ModelsNote(search,
   deep)` makes one call mandatory on a non-trivial MR (changed files with
   new-side ranges + draft findings; the subagent has no git);
-  the text is MR-independent (prompt
-  cache). A failed call is an error `tool_result` of its Task/Agent
+  the text is MR-independent (prompt cache). A failed call is an error `tool_result` of its Task/Agent
   `tool_use` (the run goes on): `streamCapture` records the first one ->
   `RunResult.DeepReviewError` -> one runner warning per process and the
   `deep_review_unavailable` problem; no process-wide off switch (a transient
@@ -2474,7 +2474,7 @@ Routing by risk (`review.routing`, review/route.go, config/routing.go): the
 review run of a low-risk range uses the light model (`EffRouting.LightModel`:
 `review.routing.light_model`, else `claude.light_model`) with
 no MCP session (the search subagent stays; `withRoute` appends
-`modelsNote(false, search)` — a per-route constant, the system prompt stays
+`ModelsNote(search, false)` — a per-route constant, the system prompt stays
 byte-stable per repository and route). Low risk (`decideRoute`, no I/O):
 changed lines of the reviewed diff (`diffSize`) <= `max_lines` (60), every
 reviewed file matches `low_risk_paths` (a renamed or copied file by its new
@@ -2489,7 +2489,7 @@ head: the reviewed diff, else `smDiff`, else `co.Diff`) must not exceed
 routing are service-only (operator's decision): `.reviewbot.yaml` cannot
 change them, and a `routing` section there is a removed key
 (`RemovedRepoModelReason`), so the repository config is refused. The verification run never uses the route
-(`withModels` + `review.verify.model`), so a critical/major from the light
+(`WithModels` + `review.verify.model`), so a critical/major from the light
 model is verified by the normal model. Recorded: log "review: model route",
 `Deps.OnRoute` -> `reviewbot_review_route_total{route=light|normal|heavy}` (normal
 also when routing is off), `diag.SetRoute` -> run.json `route {route, model,

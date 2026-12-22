@@ -155,10 +155,6 @@ func newRunner(o Options, environ func() []string) (*runner, error) {
 
 // Run implements core.Runner.
 func (r *runner) Run(ctx context.Context, req core.RunRequest) (*core.RunResult, error) {
-	return r.run(ctx, req)
-}
-
-func (r *runner) run(ctx context.Context, req core.RunRequest) (*core.RunResult, error) {
 	dir, err := checkDir(req.Dir)
 	if err != nil {
 		return nil, err

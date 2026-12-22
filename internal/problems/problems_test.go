@@ -522,3 +522,16 @@ func TestServiceRecordAndResolveOutsideAJob(t *testing.T) {
 		t.Fatalf("kind %+v", info)
 	}
 }
+
+// Rows recorded before the advisor was removed stay in the store until
+// retention prunes them: they keep a readable title and do not count as a
+// review that missed something.
+func TestRetiredKindStaysHarmless(t *testing.T) {
+	i := InfoOf("advisor_unavailable")
+	if i.Impact != ImpactNone || i.Severity != SevInfo || i.Title == "advisor_unavailable" {
+		t.Errorf("info %+v", i)
+	}
+	if _, ok := Info("advisor_unavailable"); ok {
+		t.Error("a retired kind is not a current one")
+	}
+}

@@ -195,9 +195,19 @@ func Info(k Kind) (KindInfo, bool) {
 	return i, ok
 }
 
-// InfoOf is Info with a neutral fallback for unknown kinds (old rows).
+// retiredKinds are no longer recorded but may still be in the store.
+var retiredKinds = map[Kind]KindInfo{
+	"advisor_unavailable": {Kind: "advisor_unavailable", Title: "Советник (advisor) недоступен",
+		Action: "Ничего не нужно: советник убран из бота", Severity: SevInfo, Impact: ImpactNone},
+}
+
+// InfoOf is Info with a fallback for kinds it does not know (old rows):
+// retired ones keep their title and impact, the rest get a neutral one.
 func InfoOf(k Kind) KindInfo {
 	if i, ok := byKind[k]; ok {
+		return i
+	}
+	if i, ok := retiredKinds[k]; ok {
 		return i
 	}
 	return KindInfo{Kind: k, Title: string(k), Action: string(k), Severity: SevInfo, Impact: ImpactPartial}

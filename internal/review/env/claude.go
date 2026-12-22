@@ -174,8 +174,8 @@ func JobUsage(job core.Job) core.Usage {
 	return u
 }
 
-// noteRunProblems: a Claude run that went without the
-// MCP tools it asked for, or whose deep-review call failed.
+// noteRunProblems: a Claude run that went without the MCP tools it asked
+// for, or whose deep-review call failed.
 func noteRunProblems(ctx context.Context, req core.RunRequest, res *core.RunResult) {
 	if res == nil {
 		return
@@ -192,22 +192,23 @@ func noteRunProblems(ctx context.Context, req core.RunRequest, res *core.RunResu
 // claude.model does the work and may delegate broad searches to the read-only
 // code-search subagent on claude.search_model.
 
-// WithModels fills Model and SearchModel and appends the matching
-// system prompt guidance.
+// WithModels fills Model and SearchModel and appends the matching system
+// prompt guidance.
 func (e *Env) WithModels(req core.RunRequest) core.RunRequest {
-	c := e.Cfg.Claude
-	req.Model, req.SearchModel = c.Model, c.SearchModel
-	req.SystemPrompt += ModelsNote(req.SearchModel != "", false)
-	return req
+	return e.withModels(req, "")
 }
 
 // WithReviewModels is WithModels for the merge-request review run on the
 // normal route: it also adds the deep-review subagent on
 // claude.deep_review_model, which the run must ask once on a non-trivial MR.
 func (e *Env) WithReviewModels(req core.RunRequest) core.RunRequest {
+	return e.withModels(req, e.Cfg.Claude.DeepReviewModel)
+}
+
+func (e *Env) withModels(req core.RunRequest, deep string) core.RunRequest {
 	c := e.Cfg.Claude
-	req.Model, req.SearchModel, req.DeepReviewModel = c.Model, c.SearchModel, c.DeepReviewModel
-	req.SystemPrompt += ModelsNote(req.SearchModel != "", req.DeepReviewModel != "")
+	req.Model, req.SearchModel, req.DeepReviewModel = c.Model, c.SearchModel, deep
+	req.SystemPrompt += ModelsNote(req.SearchModel != "", deep != "")
 	return req
 }
 

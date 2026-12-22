@@ -18,9 +18,8 @@ package review
 //   - everything else: the normal route.
 //
 // The light route has priority. The heavy route reviews with heavy_model
-// without the deep-review subagent (the model did not call
-// them; the stronger model does the work itself); the search subagent and
-// MCP stay as on the normal route.
+// without the deep-review subagent (the stronger model does the work
+// itself); the search subagent and MCP stay as on the normal route.
 //
 // The light route reviews with the light model (review.routing.light_model,
 // else claude.light_model); the search subagent stays.
@@ -319,8 +318,8 @@ func fileKinds(files []string) string {
 }
 
 // withRoute fills the models of the review run: the light and the heavy
-// route get their model, no deep-review subagent (the
-// search subagent stays); the normal route is env.WithReviewModels.
+// route get their model and no deep-review subagent (the search subagent
+// stays); the normal route is env.WithReviewModels.
 func (r *Reviewer) withRoute(rt reviewRoute, req core.RunRequest) core.RunRequest {
 	if !rt.light() && rt.name != routeHeavy {
 		return r.env.WithReviewModels(req)

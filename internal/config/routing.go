@@ -8,8 +8,8 @@ import (
 
 // Model routing by MR risk (review.routing): a low-risk review range (few
 // changed lines, only docs / config / test files, no risk signal) is
-// reviewed by the light model; everything else by
-// claude.model as before. See docs/features/review.md.
+// reviewed by the light model; everything else by claude.model as before.
+// See docs/features/review.md.
 
 // DefaultRoutingMaxLines is the default review.routing.max_lines.
 const DefaultRoutingMaxLines = 60

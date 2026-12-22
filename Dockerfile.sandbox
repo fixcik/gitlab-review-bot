@@ -67,16 +67,16 @@ RUN set -eu; \
 
 FROM node:${NODE_VERSION}-bookworm-slim
 
-# Pinned: model aliases (sonnet, opus, haiku) resolve inside the CLI, and a
-# cached "latest" layer would silently keep an old one. Bump by hand.
-ARG CLAUDE_CODE_VERSION=2.1.355
-
 # Runtime: ca-certificates, git (Claude Code; gitleaks scans the MR commits),
 # ripgrep (Claude's Grep tool).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates git ripgrep \
  && rm -rf /var/lib/apt/lists/*
+
+# Pinned: model aliases (sonnet, opus, haiku) resolve inside the CLI, and a
+# cached "latest" layer would silently keep an old one. Bump by hand.
+ARG CLAUDE_CODE_VERSION=2.1.355
 
 # Claude Code CLI (installed system-wide, owned by root, read-only at runtime).
 RUN npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" \
