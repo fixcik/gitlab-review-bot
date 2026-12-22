@@ -1,0 +1,26 @@
+package learning
+
+import "testing"
+
+func TestRuleRefusal(t *testing.T) {
+	const reply = "Это не баг:\nретраи   делает API-шлюз."
+	for _, c := range []struct {
+		name, basis, quote string
+		ok                 bool
+	}{
+		{"external fact", BasisExternalFact, "ретраи делает API-шлюз", true},
+		{"convention", BasisConvention, "Ретраи делает api-шлюз", true},
+		{"line break and guillemets", BasisExternalFact, "«это не баг: ретраи делает API-шлюз»", true},
+		{"repo fact", BasisRepoFact, "ретраи делает API-шлюз", false},
+		{"this case", BasisThisCase, "ретраи делает API-шлюз", false},
+		{"no basis", "", "ретраи делает API-шлюз", false},
+		{"unknown basis", "other", "ретраи делает API-шлюз", false},
+		{"quote from elsewhere", BasisConvention, "нет ретраев при вызове", false},
+		{"empty quote", BasisConvention, "  ", false},
+		{"one word", BasisConvention, "ретраи", false},
+	} {
+		if got := ruleRefusal(c.basis, c.quote, reply); (got == "") != c.ok {
+			t.Errorf("%s: refusal %q", c.name, got)
+		}
+	}
+}

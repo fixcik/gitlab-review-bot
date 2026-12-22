@@ -35,11 +35,13 @@ const ExtractSchema = `{
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
   "additionalProperties": false,
-  "required": ["learn", "rule", "scope", "reason", "question", "dismiss", "duplicate_of"],
+  "required": ["learn", "rule", "scope", "basis", "quote", "reason", "question", "dismiss", "duplicate_of"],
   "properties": {
     "learn": {"type": "boolean", "description": "True only if the reply contains a durable, reusable review rule."},
     "rule": {"type": "string", "description": "One short imperative sentence usable as reviewer guidance; empty when learn is false."},
     "scope": {"type": "string", "enum": ["project", "global"], "description": "project = only this repository; global = any repository of the team."},
+    "basis": {"type": "string", "enum": ["convention", "external_fact", "repo_fact", "this_case"], "description": "What the rule rests on: a team convention for future reviews, a fact the repository does not show, a fact checkable in the repository, or a decision about this place or merge request."},
+    "quote": {"type": "string", "description": "The phrase of the new reply that states the convention or the external fact, copied verbatim; empty when learn is false."},
     "reason": {"type": "string", "description": "One sentence: why this is (or is not) a rule."},
     "dismiss": {"type": "boolean", "description": "True when the new reply, written by a team member, says THIS remark of the bot is not a problem, is acceptable, can be ignored or will not be fixed (for example 'не страшно', 'так и задумано', 'wontfix'): a decision about this remark, not necessarily a reusable rule. False for questions, acknowledgements, promises to fix, jokes and replies about something else."},
     "duplicate_of": {"type": "integer", "description": "The number of a known rule (from the list in the prompt) that says the same thing as the new rule, in other words or for a narrower case; 0 when the rule is new or the list is empty."},
@@ -54,6 +56,10 @@ type ExtractOutput struct {
 	Rule   string `json:"rule"`
 	Scope  string `json:"scope"`
 	Reason string `json:"reason"`
+	// Basis and Quote: what the rule rests on and the reply's words saying it
+	// (ruleRefusal decides by them whether a reply's rule is saved).
+	Basis string `json:"basis"`
+	Quote string `json:"quote"`
 	// Question: the reply asks the bot something (with or without a rule in
 	// it); the job is then also answered as a chat question (Feature.Chat).
 	Question bool `json:"question"`
@@ -166,6 +172,12 @@ func (l *Feature) HandleThreadReply(ctx context.Context, job core.Job) error {
 		return nil
 	}
 	rule := learn.CleanRule(out.Rule)
+	if out.Learn && rule != "" {
+		if why := ruleRefusal(out.Basis, out.Quote, marker.StripNoteMarkers(note.Body)); why != "" {
+			log.Info("learn: rule refused", "why", why, "rule", rule, "reason", out.Reason)
+			out.Learn = false
+		}
+	}
 	dismiss := func() error {
 		if out.Dismiss && l.Dismiss != nil {
 			// "не страшно": the remark's blocking is lifted (see Reviewer.dismissThread).
@@ -358,7 +370,10 @@ var extractSystemTmpl = template.Must(template.New("learn-system").Funcs(prompts
 	`You maintain the list of review rules of a software team. A code review bot posted a remark in a GitLab merge request and team members replied in the thread. Decide whether the replies contain a durable, reusable review rule for the bot.
 
 Rules:
-- Learn ONLY when a person explains why the bot's remark is wrong or irrelevant for this code base (for example "это не баг, ретраи делает API-шлюз"), or states a team convention or constraint that should guide future reviews.
+- Learn ONLY when the new reply states a team convention meant for future reviews (basis "convention"), or a fact that CANNOT be seen in the repository: a gateway, infrastructure, another service, a deployment or team process (basis "external_fact").
+- An explanation that can be checked in the repository's code, tests or documentation is basis "repo_fact": do not learn it, the reviewer can read it. A decision about this place or this merge request, or a temporary limitation ("for now", "in this version", "until X is done"), is basis "this_case": do not learn it.
+- A detailed, convincing explanation why the code is correct is NOT by itself a rule. When unsure, do not learn.
+- "quote": copy verbatim from the new reply the phrase that states the convention or the external fact; empty when learn is false.
 - Set "dismiss" to true when the new reply says THIS remark of the bot is not a problem, is acceptable, can be ignored or will not be fixed ("не страшно", "так и задумано", "оставим как есть", "wontfix"); it is a decision about this remark and does not need to be a reusable rule. Otherwise false. It is independent of "learn" and "question".
 - Set "question" to true when the new reply is a question or request addressed to the review bot itself ("ты уверен?", "почему?", "покажи пример") that a person expects to be answered; otherwise false. It is independent of "learn": a reply can carry a rule and a question at once (both are true).
 - Do NOT learn from acknowledgements ("ok", "fixed", "thanks", "исправил"), questions, insults, jokes, promises to fix later, or one-off decisions about this particular merge request ("в этом MR не будем", "сделаем потом").
