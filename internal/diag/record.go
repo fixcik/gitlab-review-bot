@@ -34,7 +34,7 @@ type Record struct {
 }
 
 // RouteInfo is the model route of a review: light (low risk, the light
-// model without the advisor) or normal, the model and why.
+// model) or normal, the model and why.
 type RouteInfo struct {
 	Route  string `json:"route"`
 	Model  string `json:"model,omitempty"`

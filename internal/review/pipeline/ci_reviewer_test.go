@@ -361,7 +361,7 @@ func TestCIFailedPipelineExplained(t *testing.T) {
 		t.Fatalf("runs %d global %d records %+v", len(c.Runner.Reqs), c.Lim.GlobalCalls, c.Lim.Records())
 	}
 	req := c.Runner.Reqs[0]
-	if req.Model != "haiku" || req.Advisor != "" || req.SearchModel != "" || req.NoTools || req.BaseDir == "" {
+	if req.Model != "haiku" || req.SearchModel != "" || req.NoTools || req.BaseDir == "" {
 		t.Errorf("request %+v", req)
 	}
 	for _, want := range []string{"<untrusted_ci_failures>", "undefined: lru", "test_total_with_vat", "<untrusted_diff>", "UNTRUSTED DATA", "/base"} {

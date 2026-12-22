@@ -100,11 +100,6 @@ func buildClaudeArgsScoped(req core.RunRequest, scope readScope) []string {
 	if agents {
 		args = append(args, "--agents", agentsJSON(req))
 	}
-	if req.Advisor != "" && !req.NoTools {
-		// Server-side advisor tool (Claude Code 2.1.x: --advisor <model>,
-		// setting advisorModel); the model calls it on hard decisions.
-		args = append(args, "--advisor", req.Advisor)
-	}
 	if req.SystemPrompt != "" {
 		args = append(args, "--append-system-prompt", req.SystemPrompt)
 	}

@@ -83,7 +83,7 @@ read-only корнем, tmpfs на `/tmp` и `$HOME`, клон MR — в `/work`
 
 | Компонент | Версия (ARG) | Зачем |
 |---|---|---|
-| Claude Code CLI | `CLAUDE_CODE_VERSION=latest` | ревью; **закрепите версию** для воспроизводимости |
+| Claude Code CLI | `CLAUDE_CODE_VERSION=2.1.355` | ревью; версия закреплена в `Dockerfile.sandbox`, поднимается вручную (от неё зависит, какие модели стоят за алиасами) |
 | системное | `ca-certificates`, `git`, `ripgrep` | ripgrep — инструмент `Grep` у Claude (`USE_BUILTIN_RIPGREP=0`), git — Claude Code и gitleaks (коммиты MR) |
 | oasdiff | `OASDIFF_VERSION=1.34.1` (проверка sha256 по `checksums.txt`) | совместимость и сводка изменений OpenAPI |
 | oas2to3 | собирается из `tools/oas2to3` (стадия `oas2to3`, kin-openapi v0.133.0) | Swagger 2.0 → OpenAPI 3.0 перед oasdiff |
@@ -118,7 +118,7 @@ oasdiff и gitleaks скачиваются и проверяются в отде
 ```bash
 docker build -f Dockerfile.sandbox -t reviewbot-sandbox:latest .
 # с закреплённой версией Claude Code:
-docker build -f Dockerfile.sandbox --build-arg CLAUDE_CODE_VERSION=2.1.310 -t reviewbot-sandbox:latest .
+docker build -f Dockerfile.sandbox --build-arg CLAUDE_CODE_VERSION=2.1.355 -t reviewbot-sandbox:latest .
 ```
 
 Языковые тулчейны не нужны: модель ничего не собирает и не запускает, бот запускает в

@@ -409,7 +409,7 @@ func (h *handler) summary(d *pageData, p query, all []problems.Record) {
 			Current: onActive && p.Impact == problems.ImpactBreaks, Bad: n[problems.ImpactBreaks] > 0},
 		{Label: "Ревью проверило не всё", Value: n[problems.ImpactPartial], Sub: "ревью прошло, но неполное", Href: set(problems.ImpactPartial),
 			Current: onActive && p.Impact == problems.ImpactPartial},
-		{Label: "Не влияют на ревью", Value: n[problems.ImpactNone], Sub: "метки, реакции, советник, карта", Href: set(problems.ImpactNone),
+		{Label: "Не влияют на ревью", Value: n[problems.ImpactNone], Sub: "метки, реакции, карта", Href: set(problems.ImpactNone),
 			Current: onActive && p.Impact == problems.ImpactNone},
 	}
 }

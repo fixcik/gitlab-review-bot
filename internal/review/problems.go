@@ -3,7 +3,7 @@ package review
 // Verification problems (internal/problems, review.problems): what this
 // review could not check. Bot-side steps record them with one-line hooks
 // (lint tool states, merge base export, compat, coverage, related repositories, Jira,
-// advisor, system map, cut diff, unparsable answer, migrations evidence,
+// deep-review, system map, cut diff, unparsable answer, migrations evidence,
 // MCP); the model reports what it could not verify through the
 // report_problem MCP tool or, without MCP, the optional "problems" array
 // of its answer. The summary gets a compact "⚠️ Не удалось проверить"

@@ -84,7 +84,7 @@ func TestKinds(t *testing.T) {
 			t.Errorf("steps for an unknown kind %s", k)
 		}
 	}
-	if len(seen) != 28 {
+	if len(seen) != 27 {
 		t.Errorf("kinds: %d", len(seen))
 	}
 	if got := strings.Join(ModelNames(), ","); got != "tool_failed,missing_dependency,no_access,too_large,config_unclear,other" {

@@ -68,9 +68,6 @@ type runner struct {
 	// environ is the service environment (overridable in tests).
 	environ func() []string
 	user    string // docker --user
-	// advisorOff is set once a run was refused because of the advisor
-	// tool; later runs go without it.
-	advisorOff atomic.Bool
 	// deepWarned: a failed deep-review call was logged (once per process).
 	deepWarned atomic.Bool
 }
@@ -158,23 +155,7 @@ func newRunner(o Options, environ func() []string) (*runner, error) {
 
 // Run implements core.Runner.
 func (r *runner) Run(ctx context.Context, req core.RunRequest) (*core.RunResult, error) {
-	asked := req.Advisor != ""
-	if r.advisorOff.Load() {
-		req.Advisor = ""
-	}
-	res, err := r.run(ctx, req)
-	if err != nil && req.Advisor != "" && isAdvisorError(err) {
-		// The account or model does not support the advisor: remember it
-		// for the life of the process and run without it.
-		r.advisorOff.Store(true)
-		r.log.Warn("claude: advisor not available, running without it from now on", "advisor", req.Advisor, "err", err)
-		req.Advisor = ""
-		res, err = r.run(ctx, req)
-	}
-	if res != nil && asked && req.Advisor == "" {
-		res.AdvisorDropped = true // a verification problem for the caller
-	}
-	return res, err
+	return r.run(ctx, req)
 }
 
 func (r *runner) run(ctx context.Context, req core.RunRequest) (*core.RunResult, error) {

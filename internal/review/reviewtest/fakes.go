@@ -456,9 +456,6 @@ type RunResp struct {
 	Out   string
 	Err   error
 	Reads []string // RunResult.ReadFiles
-	// advisorDropped: RunResult.AdvisorDropped (the run went without the
-	// advisor it asked for).
-	AdvisorDropped bool
 	// DeepReviewError: RunResult.DeepReviewError (the deep-review call failed).
 	DeepReviewError string
 	// mcpStatus: RunResult.MCPStatus of a run with MCP ("" = "connected",
@@ -513,7 +510,7 @@ func (f *FakeRunner) Run(_ context.Context, req core.RunRequest) (*core.RunResul
 	if r.Err != nil {
 		return nil, r.Err
 	}
-	res := &core.RunResult{Output: r.Out, ReadFiles: r.Reads, AdvisorDropped: r.AdvisorDropped, MCPDropped: r.MCPDropped, DeepReviewError: r.DeepReviewError}
+	res := &core.RunResult{Output: r.Out, ReadFiles: r.Reads, MCPDropped: r.MCPDropped, DeepReviewError: r.DeepReviewError}
 	if req.MCP != nil && !r.MCPDropped {
 		switch r.MCPStatus {
 		case "":

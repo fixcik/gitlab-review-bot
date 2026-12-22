@@ -31,7 +31,7 @@ func TestImpacts(t *testing.T) {
 		problems.ClaudeAuthFailed: problems.ImpactBreaks, problems.InvalidOutput: problems.ImpactBreaks,
 		problems.DiffTruncated: problems.ImpactPartial, problems.ContextUnavailable: problems.ImpactPartial,
 		problems.LabelsFailed: problems.ImpactNone, problems.ReactionsFailed: problems.ImpactNone,
-		problems.AdvisorUnavailable: problems.ImpactNone, problems.SysmapFailed: problems.ImpactNone,
+		problems.SysmapFailed:          problems.ImpactNone,
 		problems.DeepReviewUnavailable: problems.ImpactNone, problems.DescriptionSummaryFailed: problems.ImpactNone,
 		problems.SandboxImageMissing: problems.ImpactBreaks,
 	} {

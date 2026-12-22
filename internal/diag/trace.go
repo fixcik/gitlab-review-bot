@@ -242,9 +242,6 @@ func startClaudeSpan(ctx context.Context, req core.RunRequest) (context.Context,
 	if req.Model != "" {
 		attrs = append(attrs, tracing.String("gen_ai.request.model", req.Model))
 	}
-	if req.Advisor != "" {
-		attrs = append(attrs, tracing.String("reviewbot.claude.advisor_model", req.Advisor))
-	}
 	if req.Timeout > 0 {
 		attrs = append(attrs, tracing.Int64("reviewbot.claude.timeout_s", int64(req.Timeout.Seconds())))
 	}

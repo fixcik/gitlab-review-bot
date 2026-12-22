@@ -1206,7 +1206,7 @@ before they are published.
 - Run: `CheckGlobal` first (the job's booking was committed by the review
   run), then `runStructured` (Record per attempt, retry checks the global
   limit). Read/Grep/Glob and the merge base export; `review.verify.model` (empty =
-  `claude.model`, advisor and search agent as for the review),
+  `claude.model`, search agent as for the review),
   `review.verify.timeout` (0 = `claude.timeout`); context dirs and the
   read-only project memory as for the compat run. Meter kind
   `verification` ("Перепроверка" on /usage), back to `review` after. With
@@ -1493,8 +1493,7 @@ after `,` `:` `;` `—`). Kinds `core.JobPause`, `JobResume`, `JobIgnore`,
   `runStructured` run: dedicated system/user prompt (findings id, path:line,
   title, body shortened to 1000 runes, inside `<untrusted_findings>`),
   `checkSchema` (`findings[]{id, status: fixed|still_open, comment}`),
-  `Read/Grep/Glob` (read-only git built in), `claude.model` only (no advisor,
-  no search subagent, no MCP: the analyzers its read tools serve are not
+  `Read/Grep/Glob` (read-only git built in), `claude.model` only (no no search subagent, no MCP: the analyzers its read tools serve are not
   run), timeout `claude.timeout`. Parse: unknown ids dropped, first verdict
   per id wins, missing id or unknown status = still open, no verdict for any
   id = invalid (one retry with the nudge). Apply: `fixed` -> `markFixed`
@@ -1913,7 +1912,7 @@ visible instead of silent. Switch: `review.problems.enabled` (default true).
 - **Kinds** (fixed, `problems.Kinds()`, each with a Russian title, severity
   info/warn/error and a "how to fix" hint). Bot side: `lint_failed`,
   `base_unavailable`, `compat_failed`, `coverage_missing`, `context_unavailable`,
-  `jira_failed`, `advisor_unavailable`, `deep_review_unavailable`, `description_summary_failed`, `sysmap_failed`, `sandbox_image_missing`, `diff_truncated`,
+  `jira_failed`, `deep_review_unavailable`, `description_summary_failed`, `sysmap_failed`, `sandbox_image_missing`, `diff_truncated`,
   `invalid_output`, `claude_auth_failed` (Claude answered 401: the token is replaced by hand, the command author is told so instead of "internal error"), `evidence_failed`, `mcp_failed`, `verify_failed`, `labels_failed`, `ci_fetch_failed`,
   `main_pipeline_failed` (review.ci, outside a review). Model reported:
   `model_tool_failed`, `model_missing_dependency`, `model_no_access`,
@@ -1939,9 +1938,8 @@ visible instead of silent. Switch: `review.problems.enabled` (default true).
   API changelog checker error and unavailable/failed issues; coverage `covError`,
   per-report warnings, and a report without any changed file (running or failed
   pipelines are the MR's state, not a problem); `rc.missing` (related
-  repositories); Jira `tc.failures`; `RunResult.AdvisorDropped` /
-  `MCPDropped` (set by internal/claude when a run went without the advisor or
-  without its MCP config) in `runStructured`; `openMCP` failures; the MCP
+  repositories); Jira `tc.failures`; `RunResult.MCPDropped`
+  (set by internal/claude when a run went without its MCP config) in `runStructured`; `openMCP` failures; the MCP
   fallback (CLI not connected, `mcp_fallback.go`); system map and
   phase B panics, errors and `SkipReason` (except "code extraction off");
   `diffcap.Cap` truncation; `invalidOutputError`; `collectMigrations` and
@@ -2152,7 +2150,7 @@ Owner's request: catch failures of lint, tests and any pipeline. Switch
 - **Explanation** (`explainCI`): `CheckGlobal` (denied -> `limit`), `meter.KindCI`,
   `runStructured` (records `UsageAuto` per attempt, retry with the nudge),
   `RunRequest{Model: cfg.CIExplainModel() (review.ci.model, else
-  claude.light_model, else claude.model), no advisor, no search agent,
+  claude.light_model, else claude.model), no search agent,
   Read/Grep/Glob over the checkout + BaseDir, claude.timeout}`. Prompt: the failed
   jobs inside `<untrusted_ci_failures>` (`renderCIDigestPrompt`; job names appear
   only there, the closing instruction gives their count), the diff (diffcap.Cap
@@ -2447,18 +2445,11 @@ finding. Budget: 20 merge-base reads per review (cached per path), 20 s.
 Panics are recovered; the analysis has a 90 s budget; nothing here fails a
 review.
 
-## Models: reviewer, advisor, search subagent
+## Models: reviewer and subagents
 
 Runs with tools (review, chat, the verification run of findings and
 breaking changes) get `claude.model` (default sonnet; the verification run:
 `review.verify.model` when set) plus, via `review.withModels`:
-- `--advisor <claude.advisor_model>` (default opus): Claude Code's
-  server-side advisor tool (2.1.310 has the flag and the `advisorModel`
-  setting; the advisor must be at least as capable as the model). The system
-  prompt says when to consult it (blocking findings, breaking changes,
-  concurrency/security/data loss). If a run fails with an advisor error
-  ("does not support the advisor tool", "not a valid advisor model", …) the
-  runner sets a process-wide flag and retries once without it.
 - `--agents {"code-search": {tools: [Read, Grep, Glob], model:
   <claude.search_model>}}` (default haiku), `--tools …,Task`,
   `--allowedTools … Task(code-search)` and explicit denies for the built-in
@@ -2467,10 +2458,10 @@ breaking changes) get `claude.model` (default sonnet; the verification run:
 - The MR review run on the normal route only (`env.WithReviewModels`; not
   the light route, chat or verification) also gets `"deep-review": {tools:
   [Read, Grep, Glob], model: <claude.deep_review_model>}` (default opus) in the
-  same `--agents` value and `Task(deep-review)`. `ModelsNote(advisor, search,
+  same `--agents` value and `Task(deep-review)`. `ModelsNote(search,
   deep)` makes one call mandatory on a non-trivial MR (changed files with
-  new-side ranges + draft findings; the subagent has no git) and turns the
-  advisor note into a one-line fallback; the text is MR-independent (prompt
+  new-side ranges + draft findings; the subagent has no git);
+  the text is MR-independent (prompt
   cache). A failed call is an error `tool_result` of its Task/Agent
   `tool_use` (the run goes on): `streamCapture` records the first one ->
   `RunResult.DeepReviewError` -> one runner warning per process and the
@@ -2481,7 +2472,7 @@ Tool-less runs (`NoTools`) never get any of them.
 
 Routing by risk (`review.routing`, review/route.go, config/routing.go): the
 review run of a low-risk range uses the light model (`EffRouting.LightModel`:
-`review.routing.light_model`, else `claude.light_model`) with no advisor and
+`review.routing.light_model`, else `claude.light_model`) with
 no MCP session (the search subagent stays; `withRoute` appends
 `modelsNote(false, search)` — a per-route constant, the system prompt stays
 byte-stable per repository and route). Low risk (`decideRoute`, no I/O):
@@ -2512,7 +2503,7 @@ Heavy route (`heavyReason`, after the light decision, which keeps priority;
 off while `review.routing.heavy_model` is empty, independent of
 `routing.enabled`): a range with changed lines >= `heavy_min_lines` (300) or
 a file (old paths included) under `heavy_paths` is reviewed by
-`heavy_model` with no advisor and no deep-review subagent (the review model
+`heavy_model` with no deep-review subagent (the review model
 did not call them; the search subagent and MCP stay). Footer "· модель: opus
 (тяжёлый: 1356 строк ≥ 300)" / "(тяжёлый: путь db/migrations/1.sql)", /runs
 "тяжёлый", `route=heavy`. The whole-MR TBD fallback of a light range stays

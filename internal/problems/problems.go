@@ -30,7 +30,6 @@ const (
 	CoverageMissing    Kind = "coverage_missing"
 	ContextUnavailable Kind = "context_unavailable"
 	JiraFailed         Kind = "jira_failed"
-	AdvisorUnavailable Kind = "advisor_unavailable"
 	// DescriptionSummaryFailed: the summary block could not be written into
 	// the MR description (no right, GitLab error).
 	DescriptionSummaryFailed Kind = "description_summary_failed"
@@ -122,8 +121,6 @@ var kinds = []KindInfo{
 		Hint: "Проверьте путь в `context.related`, доступ бота к проекту (Reporter) и `review.context.max_repo_mb`."},
 	{Kind: JiraFailed, Title: "Задача Jira не получена", Action: "Проверьте доступ бота к Jira", Severity: SevInfo, Impact: ImpactPartial,
 		Hint: "Проверьте ключ задачи в MR, токен `JIRA_TOKEN` и права его пользователя на проект Jira."},
-	{Kind: AdvisorUnavailable, Title: "Советник (advisor) недоступен", Action: "Смените модель советника или выключите его", Severity: SevInfo, Impact: ImpactNone,
-		Hint: "Аккаунт или модель не поддерживают advisor: смените `claude.advisor_model` или оставьте его пустым; ревью идёт без советника."},
 	{Kind: DeepReviewUnavailable, Title: "Второе мнение (deep-review) не получено", Action: "Смените модель deep-review или выключите его", Severity: SevInfo, Impact: ImpactNone,
 		Hint: "Вызов сабагента `deep-review` завершился ошибкой (модель недоступна аккаунту, перегрузка, лимит): ревью закончено без второго мнения. Если повторяется — смените `claude.deep_review_model` или оставьте его пустым."},
 	{Kind: DescriptionSummaryFailed, Title: "Саммари в описании MR не записано", Action: "Дайте боту право менять описание или выключите саммари", Severity: SevInfo, Impact: ImpactNone,

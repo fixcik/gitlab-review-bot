@@ -67,7 +67,9 @@ RUN set -eu; \
 
 FROM node:${NODE_VERSION}-bookworm-slim
 
-ARG CLAUDE_CODE_VERSION=latest
+# Pinned: model aliases (sonnet, opus, haiku) resolve inside the CLI, and a
+# cached "latest" layer would silently keep an old one. Bump by hand.
+ARG CLAUDE_CODE_VERSION=2.1.355
 
 # Runtime: ca-certificates, git (Claude Code; gitleaks scans the MR commits),
 # ripgrep (Claude's Grep tool).

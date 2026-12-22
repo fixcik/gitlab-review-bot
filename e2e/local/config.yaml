@@ -34,7 +34,6 @@ gitlab:
 
 claude:
   model: "sonnet"
-  advisor_model: "opus"
   search_model: "haiku"
   light_model: "haiku"
   timeout: "15m"

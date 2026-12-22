@@ -319,8 +319,8 @@ func TestVerifyModelAndTimeout(t *testing.T) {
 	if err := h.R().Handle(context.Background(), reviewtest.AutoJob()); err != nil {
 		t.Fatal(err)
 	}
-	if r := h.Runner.Reqs; r[0].Model != "sonnet" || r[1].Model != "opus" || r[1].Timeout != 5*time.Minute || r[1].Advisor != "opus" {
-		t.Errorf("review %q, verification %q %v %q", r[0].Model, r[1].Model, r[1].Timeout, r[1].Advisor)
+	if r := h.Runner.Reqs; r[0].Model != "sonnet" || r[1].Model != "opus" || r[1].Timeout != 5*time.Minute {
+		t.Errorf("review %q, verification %q %v", r[0].Model, r[1].Model, r[1].Timeout)
 	}
 }
 

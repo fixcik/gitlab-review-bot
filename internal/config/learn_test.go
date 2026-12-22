@@ -12,7 +12,7 @@ func TestLearnDefaults(t *testing.T) {
 	if !l.Enabled || l.Model != "" || l.MaxPerHour != 30 || l.MaxInPrompt != 80 {
 		t.Fatalf("learn defaults %+v", l)
 	}
-	if d.Claude.LightModel != "haiku" || d.Claude.Model != "sonnet" || d.Claude.AdvisorModel != "opus" || d.Claude.SearchModel != "haiku" {
+	if d.Claude.LightModel != "haiku" || d.Claude.Model != "sonnet" || d.Claude.SearchModel != "haiku" {
 		t.Fatalf("claude defaults %+v", d.Claude)
 	}
 	if d.ExtractModel() != "haiku" {
@@ -64,5 +64,20 @@ func TestRepoLearnSwitch(t *testing.T) {
 	svc.Review.Learn.Enabled = false
 	if Merge(&svc, on).LearnEnabled {
 		t.Fatal("service switch ignored")
+	}
+}
+
+// A config written before the advisor was removed still loads: the key is
+// ignored, not refused.
+func TestLegacyAdvisorModelKeyIgnored(t *testing.T) {
+	cfg := Defaults()
+	if err := decodeOver([]byte("claude:\n  advisor_model: opus\n  model: opus\n"), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Claude.Model != "opus" {
+		t.Errorf("model %q", cfg.Claude.Model)
+	}
+	if err := checkRemovedKeys([]byte("claude:\n  advisor_model: opus\n"), removedServiceKeys); err != nil {
+		t.Errorf("startup must not fail: %v", err)
 	}
 }

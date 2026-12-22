@@ -176,7 +176,7 @@ func (r *Reviewer) handleReview(ctx context.Context, job core.Job) (err error) {
 		return err
 	}
 	// Model routing by risk (route.go): a low-risk range goes to the light
-	// model without the advisor. Decided on the analyzers' facts above.
+	// model. Decided on the analyzers' facts above.
 	rv.rt = r.routeReview(ctx, job, rv.eff, rv.routeInput())
 	// MCP tools of this run (package review/mcp): read tools over the results above and
 	// in-loop finding validation. nil when review.mcp is off: then every ms.*

@@ -46,7 +46,7 @@ func TestProblemsFromBotSources(t *testing.T) {
 	ph.Compat.Res = &compat.Result{Issues: []compat.Issue{{Source: "oasdiff", Path: "api/openapi.yaml", Kind: compat.IssueUnavailable, Reason: "нет oasdiff"},
 		{Source: "buf", Path: ".", Kind: compat.IssueSkipped, Reason: "skipped is fine"}}}
 	ph.Cfg.Review.MaxDiffBytes = 10 // cut the diff
-	if err := ph.Review(t, reviewtest.RunResp{Out: reviewtest.ReviewOut(t, nil, nil), AdvisorDropped: true, DeepReviewError: "model not available"}); err != nil {
+	if err := ph.Review(t, reviewtest.RunResp{Out: reviewtest.ReviewOut(t, nil, nil), DeepReviewError: "model not available"}); err != nil {
 		t.Fatal(err)
 	}
 	k := ph.St.Kinds()
@@ -57,7 +57,6 @@ func TestProblemsFromBotSources(t *testing.T) {
 		problems.ContextUnavailable:    "group/typo",
 		problems.CoverageMissing:       "у MR нет пайплайна — отчёт о покрытии взять неоткуда",
 		problems.DiffTruncated:         "дифф больше лимитов: ревью частичное",
-		problems.AdvisorUnavailable:    "advisor opus",
 		problems.DeepReviewUnavailable: "deep-review opus",
 	} {
 		if !strings.Contains(strings.Join(k[kind], "|"), want) {

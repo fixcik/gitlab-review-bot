@@ -97,7 +97,7 @@ func repliesTo(g *reviewtest.FakeGitLab, disc string) []string {
 func TestCheckGeneralClosesFixed(t *testing.T) {
 	h := chkHarness(t)
 	m := reviewtest.WithModerator(h)
-	h.Cfg.Claude.AdvisorModel, h.Cfg.Claude.SearchModel = "opus", "haiku"
+	h.Cfg.Claude.SearchModel = "haiku"
 	h.Runner.Resps = []reviewtest.RunResp{{Out: checkOut(t,
 		review.CheckVerdict{ID: chkID(chkDataLoss), Status: "fixed", Comment: "запись теперь сохраняется в cache.go:2"},
 		review.CheckVerdict{ID: chkID(chkSlow), Status: "still_open", Comment: "цикл по-прежнему вложенный"},
@@ -109,13 +109,13 @@ func TestCheckGeneralClosesFixed(t *testing.T) {
 	}
 
 	// One Claude run: the dedicated prompt, read-only tools, claude.model
-	// without advisor and search subagent.
+	// without search subagent.
 	if len(h.Runner.Reqs) != 1 {
 		t.Fatalf("runs %d", len(h.Runner.Reqs))
 	}
 	req := h.Runner.Reqs[0]
 	if req.JSONSchema != review.CheckSchema || req.NoTools || req.BaseDir == "" ||
-		req.Model != h.Cfg.Claude.Model || req.Advisor != "" || req.SearchModel != "" || req.MCP != nil ||
+		req.Model != h.Cfg.Claude.Model || req.SearchModel != "" || req.MCP != nil ||
 		req.Timeout != h.Cfg.Claude.Timeout.D() || req.Dir != "/work" {
 		t.Fatalf("request %+v", req)
 	}
@@ -128,8 +128,7 @@ func TestCheckGeneralClosesFixed(t *testing.T) {
 	if strings.Contains(req.Prompt, "ddd") || strings.Contains(req.Prompt, "Breaking") {
 		t.Fatalf("closed findings and compat threads are not re-checked:\n%s", req.Prompt)
 	}
-	if !strings.Contains(req.SystemPrompt, `When unsure, answer "still_open"`) || !strings.Contains(req.SystemPrompt, "Never report new findings") ||
-		strings.Contains(req.SystemPrompt, "advisor") {
+	if !strings.Contains(req.SystemPrompt, `When unsure, answer "still_open"`) || !strings.Contains(req.SystemPrompt, "Never report new findings") {
 		t.Fatalf("system prompt:\n%s", req.SystemPrompt)
 	}
 
