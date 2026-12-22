@@ -4,6 +4,7 @@ package learning
 // rests on and quotes the reply, the code decides whether it is saved.
 
 import (
+	"context"
 	"strings"
 
 	"github.com/fixcik/gitlab-review-bot/internal/learn"
@@ -35,4 +36,17 @@ func ruleRefusal(basis, quote, reply string) string {
 		return "the quoted phrase is not in the reply"
 	}
 	return ""
+}
+
+// noLearnKey marks the context of a job whose reply asked not to be
+// remembered: the chat answer to its question learns nothing.
+type noLearnKey struct{}
+
+func withoutLearning(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noLearnKey{}, true)
+}
+
+func learningBarred(ctx context.Context) bool {
+	barred, _ := ctx.Value(noLearnKey{}).(bool)
+	return barred
 }

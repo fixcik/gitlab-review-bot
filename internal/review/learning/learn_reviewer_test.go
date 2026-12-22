@@ -631,7 +631,8 @@ func TestChatGetsRulesAndLearns(t *testing.T) {
 	addRule(t, h.Db, "global", "group/web", "Логи пиши на английском.")
 	h.GL.Discussions = []core.Discussion{reviewtest.FindingThread(false)}
 	out := map[string]any{"reply": "Понял, тогда это не проблема.", "resolve": false,
-		"learning": map[string]any{"rule": "Не требуй мьютекса в однопоточном кэше.", "scope": "project"}}
+		"learning": map[string]any{"rule": "Не требуй мьютекса в однопоточном кэше.", "scope": "project",
+			"basis": "external_fact", "quote": "это однопоточный код"}}
 	h.Runner.Resps = []reviewtest.RunResp{{Out: reviewtest.MustJSON(t, out)}}
 	if err := h.R().Handle(context.Background(), reviewtest.ChatJob("это однопоточный код, мьютекс не нужен")); err != nil {
 		t.Fatal(err)
@@ -860,5 +861,68 @@ func TestThreadReplyRefusedRuleIsNotSaved(t *testing.T) {
 	}
 	if len(rules(t, h.Db, "group/api")) != 0 || len(h.GL.Replies) != 0 {
 		t.Fatalf("a repository fact became a rule: %+v", h.GL.Replies)
+	}
+}
+
+// optOutRun handles one reply with the given text in th and returns the harness.
+func optOutRun(t *testing.T, th core.Discussion, reply string, resps ...reviewtest.RunResp) *reviewtest.LearnHarness {
+	t.Helper()
+	h := reviewtest.NewLearnHarness(t, nil)
+	th.Notes[1].Body = reply
+	h.GL.Discussions = []core.Discussion{th}
+	h.Runner.Resps = resps
+	if err := h.R().Handle(context.Background(), reviewtest.ReplyJob(20)); err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+func TestThreadReplyOptOut(t *testing.T) {
+	h := optOutRun(t, reviewtest.DisagreementThread(), "так и задумано, не запоминай это",
+		reviewtest.RunResp{Out: reviewtest.MustJSON(t, learning.ExtractOutput{OptOut: true, Learn: true, Rule: "Что-то.", Basis: learning.BasisConvention, Quote: "так и задумано"})})
+	if len(h.Runner.Reqs) != 1 || len(h.GL.Replies) != 0 || len(rules(t, h.Db, "group/api")) != 0 {
+		t.Fatalf("runs=%d replies=%+v", len(h.Runner.Reqs), h.GL.Replies)
+	}
+}
+
+// A question in an opted-out reply is answered, and the answer learns nothing.
+func TestThreadReplyOptOutWithQuestion(t *testing.T) {
+	answer := map[string]any{"reply": "Замечание не блокирующее.", "resolve": false,
+		"learning": map[string]any{"rule": "Что-то.", "scope": "project", "basis": "convention", "quote": "не запоминай это"}}
+	h := optOutRun(t, reviewtest.DisagreementThread(), "не запоминай это, но почему не блокирует?",
+		reviewtest.RunResp{Out: reviewtest.MustJSON(t, learning.ExtractOutput{OptOut: true, Question: true})},
+		reviewtest.RunResp{Out: reviewtest.MustJSON(t, answer)})
+	if len(h.Runner.Reqs) != 2 || len(h.GL.Replies) != 1 || h.GL.Replies[0].Body != "Замечание не блокирующее." {
+		t.Fatalf("runs=%d replies=%+v", len(h.Runner.Reqs), h.GL.Replies)
+	}
+	if len(rules(t, h.Db, "group/api")) != 0 {
+		t.Fatal("an opted-out reply was learned from")
+	}
+}
+
+func TestThreadReplyOptOutStillDismisses(t *testing.T) {
+	h := optOutRun(t, reviewtest.DisagreementThread(), "не страшно, не запоминай",
+		reviewtest.RunResp{Out: reviewtest.MustJSON(t, learning.ExtractOutput{OptOut: true, Dismiss: true})})
+	if len(h.GL.Resolved) != 1 || h.GL.Resolved[0] != "d-find" || len(rules(t, h.Db, "group/api")) != 0 {
+		t.Fatalf("resolved %v", h.GL.Resolved)
+	}
+}
+
+func TestChatLearningRefused(t *testing.T) {
+	for name, learning := range map[string]map[string]any{
+		"repository fact": {"rule": "Что-то.", "scope": "project", "basis": "repo_fact", "quote": "это однопоточный код"},
+		"no basis":        {"rule": "Что-то.", "scope": "project"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := reviewtest.NewLearnHarness(t, nil)
+			h.GL.Discussions = []core.Discussion{reviewtest.FindingThread(false)}
+			h.Runner.Resps = []reviewtest.RunResp{{Out: reviewtest.MustJSON(t, map[string]any{"reply": "Понял.", "resolve": false, "learning": learning})}}
+			if err := h.R().Handle(context.Background(), reviewtest.ChatJob("это однопоточный код, мьютекс не нужен")); err != nil {
+				t.Fatal(err)
+			}
+			if b := reviewtest.LastReply(t, h.GL).Body; b != "Понял." || len(rules(t, h.Db, "group/api")) != 0 {
+				t.Fatalf("reply %q", b)
+			}
+		})
 	}
 }
