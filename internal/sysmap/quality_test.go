@@ -8,11 +8,13 @@ import (
 
 func TestPrefilterTypedClientCalls(t *testing.T) {
 	for src, want := range map[string]bool{
-		`const r = await contextApi.GET('/roles/all')`: true,
-		"plainApi.post<User>(`/auth/login`, body)":     true,
-		`api.delete("/users/{id}", { params })`:        true,
-		`const v = cache.get('user')`:                  false,
-		`const n = items.put(key, value)`:              false,
+		`const r = await contextApi.GET('/roles/all')`:    true,
+		"plainApi.post<User>(`/auth/login`, body)":        true,
+		`api.delete("/users/{id}", { params })`:           true,
+		"api.get<Array<User>>('/users')":                  true,
+		"client.post<ApiResponse<User>>(`/orders`, body)": true,
+		`const v = cache.get('user')`:                     false,
+		`const n = items.put(key, value)`:                 false,
 	} {
 		if got := hintRe.MatchString(src); got != want {
 			t.Errorf("%s: selected %v, want %v", src, got, want)
@@ -88,6 +90,27 @@ func TestBuildCallbackPairsReverse(t *testing.T) {
 	x := Build(nil, files, nil, time.Now())
 	if e := find(x, "g/work", "done"); e.Status != Resolved || e.Target != "g/core" || e.Via != ViaPair {
 		t.Errorf("callback: %q %q %q %v", e.Status, e.Target, e.Via, e.Candidates)
+	}
+}
+
+// Only a real route of the merge request makes a call its own: not a copy
+// of another service's spec, not a mock server.
+func TestResolveNewSpecAndMockAreNotOwnRoutes(t *testing.T) {
+	x := Build([]RepoState{{Path: "g/back", Status: StatusOK}, {Path: "g/web", Status: StatusOK}},
+		map[string][]FileRecord{"g/back": {fr("app.go", prov("GET", "/api/orders"))}}, nil, time.Now())
+	for file, source := range map[string]string{"swagger.json": SourceOpenAPI, "deploy/local/mock-api/server.js": SourceCode} {
+		head := map[string][]Entry{
+			file:          {{Side: Provides, Protocol: HTTP, Method: "GET", Path: "/api/orders", File: file, Line: 1, Source: source}},
+			"src/page.js": {{Side: Consumes, Protocol: HTTP, Method: "GET", Path: "/api/orders", Raw: "'/api/orders'", File: "src/page.js", Line: 1}},
+		}
+		added := map[string][]LineRange{file: {{From: 1, To: 1}}, "src/page.js": {{From: 1, To: 1}}}
+		var found bool
+		for _, c := range x.depContracts(DepsRequest{Repo: "g/web", Added: added}, head) {
+			found = found || c.Role == RoleConsumesNew && c.Provider == "g/back"
+		}
+		if !found {
+			t.Errorf("%s hides the dependency on g/back", file)
+		}
 	}
 }
 

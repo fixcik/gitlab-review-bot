@@ -941,7 +941,8 @@ context repositories (`Service.SysmapEnabled`). Wiring:
   (`Index.ownHosts`; also for phase B) — covers records not re-extracted yet;
   hosts under `OwnDomain(gitlab.url)` (GitLab host minus its first label;
   `Options.GitLabURL`) are never external, the model's mark included;
-  `CodeVersion` is `code-3` (code-2: the marks; code-3: literal event names,
+  `CodeVersion` is `code-4` (code-4: constants, default hosts, SDK clients;
+  code-2: the marks; code-3: literal event names,
   the same rule for senders and receivers) (a bump re-extracts every code
   file within `max_runs_per_hour` and invalidates the phase B cache, which is
   keyed by version and hash: paid). External calls make no

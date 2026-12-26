@@ -87,7 +87,7 @@ func headServes(head map[string][]Entry, e Entry) bool {
 	key := PathKey(e.Path)
 	for _, es := range head {
 		for _, p := range es {
-			if p.Side == Provides && family(p.Protocol) == family(e.Protocol) && methodsMatch(e.Method, p.Method) && PathKey(p.Path) == key {
+			if p.Side == Provides && p.Source != SourceOpenAPI && !mockPath(p.File) && family(p.Protocol) == family(e.Protocol) && methodsMatch(e.Method, p.Method) && PathKey(p.Path) == key {
 				return true
 			}
 		}
