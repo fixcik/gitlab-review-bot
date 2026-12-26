@@ -35,8 +35,7 @@ func (r *Reviewer) followUp(ctx context.Context, rv *reviewRun) {
 		rv.log.Warn("review: second look skipped by the global limit", "err", err, "reason", dec.Reason)
 		return
 	}
-	rv.secondLook = true
-	req, _, err := r.reviewRequest(ctx, rv, nil)
+	req, _, err := r.reviewRequest(ctx, rv, nil, true)
 	if err != nil {
 		rv.log.Warn("review: second look request", "err", err)
 		return
