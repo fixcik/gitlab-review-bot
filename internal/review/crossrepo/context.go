@@ -216,9 +216,9 @@ Other repositories of the same GitLab groups:
 {{- end}}
 {{- end}}
 {{if .Docker}}
-All of them live under {{.Root}}: use Read, Grep and Glob with absolute paths, e.g. Grep with path "{{.Root}}" to search every repository at once.
+All of them live under {{.Root}}: read files by their absolute paths; a search with path "{{.Root}}" covers every repository at once.
 {{- else}}
-Use Read, Grep and Glob with the absolute paths above.
+Read and search them by the absolute paths above.
 {{- end}}
 {{if .Chat -}}
 Use them when the question is about how the code is used elsewhere: consumers and producers of APIs, events, database tables, configuration and shared libraries.

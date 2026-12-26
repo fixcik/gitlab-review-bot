@@ -419,7 +419,7 @@ func agentsJSON(req core.RunRequest) string {
 	agents := map[string]any{}
 	if req.SearchModel != "" {
 		agents[SearchAgentName] = map[string]any{
-			"description": "Fast read-only code search (Grep/Glob/Read). Use it for broad searches: every usage of a symbol, endpoint, table, event or config key, here and in /repos.",
+			"description": "Fast read-only code search (Grep/Glob/Read). Use it for every search across the repository or /repos: usages and definitions of a symbol, endpoint, table, event or config key, callers, similar code.",
 			"prompt":      searchAgentPrompt,
 			"tools":       []string{"Read", "Grep", "Glob"},
 			"model":       req.SearchModel,

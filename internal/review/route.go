@@ -22,7 +22,7 @@ package review
 // itself); the search subagent and MCP stay as on the normal route.
 //
 // The light route reviews with the light model (review.routing.light_model,
-// else claude.light_model); the search subagent stays.
+// else claude.light_model); it has no search subagent.
 // Nothing critical is expected there, so normally there is nothing to
 // verify; if the light model still reports a critical/major finding (or a
 // breaking change) the verification run happens as usual, with the normal
@@ -318,9 +318,10 @@ func fileKinds(files []string) string {
 }
 
 // withRoute fills the models of the review run: the light and the heavy
-// route get their model and no deep-review subagent (the search subagent
-// stays); the normal route is env.WithReviewModels, and its second look
-// (followup.go) is env.WithModels, without deep-review.
+// route get their model and no deep-review subagent (the heavy route keeps
+// the search subagent, the light one has none); the normal route is
+// env.WithReviewModels, and its second look (followup.go) is env.WithModels,
+// without deep-review.
 func (r *Reviewer) withRoute(rt reviewRoute, secondLook bool, req core.RunRequest) core.RunRequest {
 	if !rt.light() && rt.name != routeHeavy {
 		if secondLook {
@@ -329,6 +330,9 @@ func (r *Reviewer) withRoute(rt reviewRoute, secondLook bool, req core.RunReques
 		return r.env.WithReviewModels(req)
 	}
 	req.Model, req.SearchModel, req.DeepReviewModel = rt.model, r.env.Cfg.Claude.SearchModel, ""
+	if rt.light() {
+		req.SearchModel = "" // a cheap model searches itself: delegating only adds a second run
+	}
 	req.SystemPrompt += env.ModelsNote(req.SearchModel != "", false)
 	return req
 }

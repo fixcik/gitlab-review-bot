@@ -326,7 +326,7 @@ func renderSysmapPrompt(imp *sysmap.Impact, self string, rc *RunContext, docker,
 			}
 		}
 	}
-	b.WriteString("Verify these usages FIRST, before searching the repositories yourself: read each one and check that it still works with the changed contract (paths and methods, request and response shape, required fields, enum values, status codes, event names and payloads, semantics). Report a break as a finding on the changed line of THIS repository (" + self + ") and cite the affected usage as `group/project:path:line`.")
+	b.WriteString("Verify these usages FIRST, before searching further: read each one and check that it still works with the changed contract (paths and methods, request and response shape, required fields, enum values, status codes, event names and payloads, semantics). Report a break as a finding on the changed line of THIS repository (" + self + ") and cite the affected usage as `group/project:path:line`.")
 	if search {
 		b.WriteString(" Delegate reading many usages to the `code-search` subagent.")
 	}

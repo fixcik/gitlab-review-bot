@@ -2457,6 +2457,9 @@ breaking changes) get `claude.model` (default sonnet; the verification run:
   `--allowedTools … Task(code-search)` and explicit denies for the built-in
   agents seen in `system/init.agents` (general-purpose, Explore, Plan, claude,
   claude-code-guide, statusline-setup); dontAsk refuses any other agent.
+  `ModelsNote` requires it: a search across the repository or `/repos` goes
+  to `code-search`, the main model only reads files and greps inside files it
+  has named (a mere suggestion was ignored: 2 calls in 376 runs).
 - The MR review run on the normal route only (`env.WithReviewModels`; not
   the light route, the second look, chat or verification) also gets `"deep-review": {tools:
   [Read, Grep, Glob], model: <claude.deep_review_model>}` (default opus) in the
@@ -2476,9 +2479,8 @@ Tool-less runs (`NoTools`) never get any of them.
 Routing by risk (`review.routing`, review/route.go, config/routing.go): the
 review run of a low-risk range uses the light model (`EffRouting.LightModel`:
 `review.routing.light_model`, else `claude.light_model`) with
-no MCP session (the search subagent stays; `withRoute` appends
-`ModelsNote(search, false)` — a per-route constant, the system prompt stays
-byte-stable per repository and route). Low risk (`decideRoute`, no I/O):
+no MCP session and no search subagent (a cheap model searches itself); the
+system prompt stays byte-stable per repository and route. Low risk (`decideRoute`, no I/O):
 changed lines of the reviewed diff (`diffSize`) <= `max_lines` (60), every
 reviewed file matches `low_risk_paths` (a renamed or copied file by its new
 AND its old path: `oldPaths` of the diff, review/resolve_scope.go), and no

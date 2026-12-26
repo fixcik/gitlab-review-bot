@@ -318,7 +318,7 @@ func migUsageHint(u *migrations.UsageCheck) string {
 		if u != nil && u.Err != "" {
 			reason = " (" + mdtext.Untrusted(mdtext.OneLine(u.Err)) + ")"
 		}
-		return "\n  Text search: not done" + reason + "; search the deployed code yourself."
+		return "\n  Text search: not done" + reason + "; search the deployed code."
 	}
 	var b strings.Builder
 	if u.Ambiguous {
