@@ -17,8 +17,8 @@ import (
 // adds findings only; the summary, labels and the rest stay those of the
 // first run. It runs without MCP tools (the full prompt sections), so a
 // failed second look never touches the first review's session. It has no
-// deep-review subagent: the first run has already asked it, and a second
-// call costs as much again.
+// deep-review subagent: the first run decides whether to ask it, and a second
+// call would cost as much again.
 
 // followUpSimilarity is the Jaccard of the words from which two findings on
 // near lines are the same problem (the threshold of RevEngine's merge).

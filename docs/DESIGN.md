@@ -2458,7 +2458,7 @@ breaking changes) get `claude.model` (default sonnet; the verification run:
   agents seen in `system/init.agents` (general-purpose, Explore, Plan, claude,
   claude-code-guide, statusline-setup); dontAsk refuses any other agent.
 - The MR review run on the normal route only (`env.WithReviewModels`; not
-  the light route, chat or verification) also gets `"deep-review": {tools:
+  the light route, the second look, chat or verification) also gets `"deep-review": {tools:
   [Read, Grep, Glob], model: <claude.deep_review_model>}` (default opus) in the
   same `--agents` value and `Task(deep-review)`. `ModelsNote(search,
   deep)` makes one call mandatory on a non-trivial MR (changed files with
