@@ -95,6 +95,7 @@ var hintRe = regexp.MustCompile(`(?i)(` +
 	// HTTP clients
 	`\bfetch\s*\(|\baxios\b|\$http\b|httpclient|guzzle|curl_(init|exec|setopt)|\brequests\.(get|post|put|patch|delete|request|session)\b|\bhttpx\b|aiohttp|urllib|` +
 	`\bhttp\.(get|post|newrequest|newrequestwithcontext)\b|->(get|post|put|patch|delete)\s*\(\s*['"]/|->request\s*\(\s*['"](get|post|put|patch|delete)['"]|` +
+	`\b\w+\.(get|post|put|patch|delete)\s*(<[^>(]*>)?\(\s*['"` + "`" + `]/|` +
 	`\bhttp::|\bky\b|superagent|\$\.(ajax|get|post)\b|useFetch|\$fetch|` +
 	// routes
 	`@(get|post|put|patch|delete|route|requestmapping|api_view)\b|@(app|router|api|bp|blueprint)\.|#\[route|\broute::|\brouter\.|\.route\s*\(|` +

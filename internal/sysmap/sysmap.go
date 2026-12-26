@@ -28,7 +28,7 @@ import "github.com/fixcik/gitlab-review-bot/internal/sysmap/model"
 // kind on the next pass (the version is stored per file).
 const (
 	// CodeVersion covers the code prefilter, prompt and schema.
-	CodeVersion = "code-3"
+	CodeVersion = "code-4"
 	// SpecVersion covers the OpenAPI/Swagger parser.
 	SpecVersion = "spec-1"
 )
