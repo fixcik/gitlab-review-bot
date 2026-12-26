@@ -1,6 +1,7 @@
 package sysmap
 
 import (
+	"path"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -213,6 +214,31 @@ func genericKey(key string) bool {
 		}
 	}
 	return true
+}
+
+// sharedPaths are service and OpenAI-compatible routes that many programs
+// serve, third-party ones included.
+var sharedPaths = map[string]bool{
+	"/health": true, "/healthz": true, "/ready": true, "/readyz": true, "/livez": true, "/ping": true,
+	"/metrics": true, "/version": true, "/models": true, "/models/{}": true, "/rerank": true,
+	"/embeddings": true, "/completions": true, "/chat/completions": true,
+}
+
+// sharedPath reports a path key (without an API prefix) that names no
+// particular service.
+func sharedPath(skey string) bool {
+	return sharedPaths[skey] || strings.HasPrefix(skey, "/.well-known/")
+}
+
+// sameOriginCall reports a relative URL with no base in a JavaScript or
+// TypeScript file: a page sends it to the server it came from. In other
+// languages an empty base only means the model did not see it.
+func sameOriginCall(file, base, raw string) bool {
+	switch path.Ext(strings.ToLower(file)) {
+	case ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".vue":
+		return base == "" && strings.HasPrefix(strings.TrimLeft(raw, "\"'`"), "/")
+	}
+	return false
 }
 
 // NormalizeEvent cleans an event name ("" when it is not a plausible

@@ -63,6 +63,9 @@ func (x *Index) newContracts(req DepsRequest, head map[string][]Entry, add func(
 				if x.repoHas(self, Consumes, e) {
 					continue // the default branch already uses it
 				}
+				if sameOriginCall(e.File, e.Base, e.Raw) && headServes(head, e) {
+					continue // the merge request adds the route itself
+				}
 				target, via := x.resolveNew(req.Repo, e)
 				if target == "" || lower(target) == self {
 					continue
@@ -77,6 +80,19 @@ func (x *Index) newContracts(req DepsRequest, head map[string][]Entry, add func(
 			}
 		}
 	}
+}
+
+// headServes reports a route of the head files for the call e.
+func headServes(head map[string][]Entry, e Entry) bool {
+	key := PathKey(e.Path)
+	for _, es := range head {
+		for _, p := range es {
+			if p.Side == Provides && p.Source != SourceOpenAPI && !mockPath(p.File) && family(p.Protocol) == family(e.Protocol) && methodsMatch(e.Method, p.Method) && PathKey(p.Path) == key {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // OffTopology reports whether a call from -> to over p is outside the
@@ -148,8 +164,11 @@ func (x *Index) resolveNew(repo string, e Entry) (target, via string) {
 	case Resolved:
 		return ie.Target, ie.Via
 	case Unresolved:
-		if ie.Reason == ReasonNoProvider || ie.Reason == ReasonNoEventProvider {
-			if t := x.baseTarget(lower(repo), e.Base); t != "" {
+		// A shared path takes the base's repository only when that one has
+		// the path (the only candidate).
+		shared := ie.Reason == ReasonSharedPath
+		if shared || ie.Reason == ReasonNoProvider || ie.Reason == ReasonNoEventProvider {
+			if t := x.baseTarget(lower(repo), e.Base); t != "" && (!shared || slices.Contains(ie.Candidates, t)) {
 				return t, ViaBase
 			}
 		}

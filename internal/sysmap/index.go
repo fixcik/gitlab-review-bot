@@ -126,6 +126,8 @@ const (
 const (
 	ReasonNoProvider      = "нет провайдера с таким путём"
 	ReasonNoEventProvider = "нет провайдера события"
+	// ReasonSharedPath: one repository has the path, but so do many programs.
+	ReasonSharedPath = "служебный путь, нужна подсказка"
 )
 
 // IndexedEntry is an Entry of a repository with its matching result.
@@ -256,6 +258,7 @@ func build(repos []RepoState, files map[string][]FileRecord, hints map[string]st
 	sort.Slice(x.Repos, func(i, j int) bool { return lower(x.Repos[i].Path) < lower(x.Repos[j].Path) })
 	x.addEntries(files)
 	x.dropClientSpecs()
+	x.foldSpecPlaceholders()
 	x.buildProviderTables()
 	x.hintKeys = sortedHintKeys(hints)
 
@@ -351,6 +354,22 @@ func (x *Index) dropClientSpecs() {
 		kept = append(kept, e)
 	}
 	x.Entries = kept
+}
+
+// foldSpecPlaceholders drops a spec path item without a method (a $ref,
+// not resolved) when its repository has a route of that path in code: it
+// is the same endpoint, and it would answer any method.
+func (x *Index) foldSpecPlaceholders() {
+	path := func(e IndexedEntry) string { return lower(e.Repo) + "|" + family(e.Protocol) + "|" + e.skey }
+	routes := map[string]bool{}
+	for _, e := range x.Entries {
+		if e.Side == Provides && e.Source != SourceOpenAPI {
+			routes[path(e)] = true
+		}
+	}
+	x.Entries = slices.DeleteFunc(x.Entries, func(e IndexedEntry) bool {
+		return e.Side == Provides && e.Source == SourceOpenAPI && e.Method == "" && routes[path(e)]
+	})
 }
 
 // buildProviderTables fills the provider lookup tables: by path key (as
@@ -459,6 +478,14 @@ func reposOf(ps []provider, method, self string) []string {
 	return sortedValues(set)
 }
 
+// servesInCode reports a route of repository self (lower case) in code for
+// method.
+func servesInCode(ps []provider, method, self string) bool {
+	return slices.ContainsFunc(ps, func(p provider) bool {
+		return !p.spec && lower(p.repo) == self && methodsMatch(method, p.method)
+	})
+}
+
 // matchByHint resolves a consumer by a hint (rule 1 of Build); false when
 // no hint applies.
 func (x *Index) matchByHint(e *IndexedEntry) bool {
@@ -522,6 +549,10 @@ func (x *Index) matchPathKey(e *IndexedEntry) {
 		return
 	}
 	fam := family(e.Protocol)
+	if sameOriginCall(e.File, e.Base, e.Raw) && servesInCode(x.exact[fam+"|"+e.key], e.Method, self) {
+		e.Status, e.Target, e.Via = Internal, e.Repo, ViaPath
+		return
+	}
 	cands, via := reposOf(x.exact[fam+"|"+e.key], e.Method, self), ViaPath
 	if len(cands) == 0 && !genericKey(e.skey) {
 		cands, via = reposOf(x.stripped[fam+"|"+e.skey], e.Method, self), ViaPrefix
@@ -529,6 +560,8 @@ func (x *Index) matchPathKey(e *IndexedEntry) {
 	switch {
 	case len(cands) == 1 && lower(cands[0]) == self:
 		e.Status, e.Target, e.Via = Internal, cands[0], via
+	case len(cands) == 1 && sharedPath(e.skey):
+		e.Status, e.Reason, e.Candidates = Unresolved, ReasonSharedPath, cands
 	case len(cands) == 1:
 		e.Status, e.Target, e.Via = Resolved, cands[0], via
 	case len(cands) == 0:
@@ -558,6 +591,14 @@ func (x *Index) matchEventName(e *IndexedEntry) {
 	for _, r := range all {
 		if x.pairs[family(e.Protocol)+"|"+self][lower(r)] {
 			paired = append(paired, r)
+		}
+	}
+	// A callback goes back to the caller: the pair is the other way round.
+	if len(paired) == 0 && e.Protocol == Webhook && (len(all) != 1 || !specificEvent(e.Event)) {
+		for _, r := range all {
+			if lower(r) != self && x.connected[self][lower(r)] {
+				paired = append(paired, r)
+			}
 		}
 	}
 	switch {

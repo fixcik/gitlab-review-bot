@@ -137,9 +137,10 @@ func TestPassReplansWhenFileSelectionChanges(t *testing.T) {
 }
 
 // Files extracted by an older prompt are extracted again once: code-2
-// added the external marks, code-3 the literal event names.
+// added the external marks, code-3 the literal event names, code-4 the
+// constants, default hosts and SDK clients.
 func TestPassReextractsCode1Files(t *testing.T) {
-	if CodeVersion != "code-3" {
+	if CodeVersion != "code-4" {
 		t.Fatalf("CodeVersion = %s", CodeVersion)
 	}
 	e := newScanEnv(t, 20)
