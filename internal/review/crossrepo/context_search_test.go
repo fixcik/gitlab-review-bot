@@ -12,7 +12,8 @@ import (
 func TestContextPromptSendsSearchesToSubagent(t *testing.T) {
 	for _, docker := range []bool{true, false} {
 		for _, search := range []bool{true, false} {
-			got, err := prompts.Render(contextPromptTmpl, contextPromptData{Root: "/repos", Docker: docker, Search: search})
+			got, err := prompts.Render(contextPromptTmpl, contextPromptData{Root: "/repos", Docker: docker, Search: search,
+				Repos: []contextRepoView{{Name: "group/other", Mount: "/repos/group/other"}}})
 			if err != nil {
 				t.Fatal(err)
 			}
