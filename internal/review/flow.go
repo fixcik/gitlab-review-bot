@@ -62,8 +62,9 @@ type reviewRun struct {
 	// Before the Claude run (steps 8-9).
 	threads *mrthread.Threads
 	*analyzers
-	rt reviewRoute
-	ms *mcp.Run // nil without MCP
+	rt         reviewRoute
+	secondLook bool     // the requests from now on are the second look's (followup.go)
+	ms         *mcp.Run // nil without MCP
 	// replied: the job's answer was posted (progress.go).
 	replied *atomic.Bool
 

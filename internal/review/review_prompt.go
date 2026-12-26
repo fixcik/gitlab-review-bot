@@ -54,7 +54,7 @@ func (r *Reviewer) reviewRequest(ctx context.Context, rv *reviewRun, ms *mcp.Run
 	if rv.mg != nil {
 		migSys = rv.mg.System
 	}
-	req := withLateSystem(r.withRoute(rv.rt, core.RunRequest{
+	req := withLateSystem(r.withRoute(rv.rt, rv.secondLook, core.RunRequest{
 		Dir: rv.co.Dir(), Prompt: prompt, SystemPrompt: sys, BaseDir: rv.bs.Dir,
 		JSONSchema: r.reviewSchema(rv, ms), Timeout: r.env.Cfg.Claude.Timeout.D(),
 		ContextDirs: rv.rc.Dirs, SkillsDir: rv.sk.dir, MCP: ms.Server(),
