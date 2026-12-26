@@ -2479,9 +2479,8 @@ Tool-less runs (`NoTools`) never get any of them.
 Routing by risk (`review.routing`, review/route.go, config/routing.go): the
 review run of a low-risk range uses the light model (`EffRouting.LightModel`:
 `review.routing.light_model`, else `claude.light_model`) with
-no MCP session (the search subagent stays; `withRoute` appends
-`ModelsNote(search, false)` — a per-route constant, the system prompt stays
-byte-stable per repository and route). Low risk (`decideRoute`, no I/O):
+no MCP session and no search subagent (a cheap model searches itself); the
+system prompt stays byte-stable per repository and route. Low risk (`decideRoute`, no I/O):
 changed lines of the reviewed diff (`diffSize`) <= `max_lines` (60), every
 reviewed file matches `low_risk_paths` (a renamed or copied file by its new
 AND its old path: `oldPaths` of the diff, review/resolve_scope.go), and no

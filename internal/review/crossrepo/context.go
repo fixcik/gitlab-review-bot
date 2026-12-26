@@ -94,8 +94,7 @@ func (xr *Feature) AcquireContext(ctx context.Context, job core.Job, eff config.
 		return rc
 	}
 	docker := xr.env.DockerSandbox()
-	data := contextPromptData{Chat: chat, Self: job.ProjectPath, Docker: docker, Root: core.ContextReposRoot,
-		Search: xr.env.Cfg.Claude.SearchModel != ""}
+	data := contextPromptData{Chat: chat, Self: job.ProjectPath, Docker: docker, Root: core.ContextReposRoot}
 	for _, d := range rc.Dirs {
 		v := contextRepoView{Name: d.Name, Mount: d.MountPath(docker), Branch: d.Branch, SHA: mdtext.ShortSHA(d.SHA)}
 		if note, ok := notes[strings.ToLower(d.Name)]; ok {
@@ -177,7 +176,6 @@ type contextRepoView struct {
 }
 
 type contextPromptData struct {
-	Search  bool // the code-search subagent is on: searches go to it
 	Chat    bool
 	Self    string
 	Docker  bool
@@ -218,9 +216,9 @@ Other repositories of the same GitLab groups:
 {{- end}}
 {{- end}}
 {{if .Docker}}
-All of them live under {{.Root}}: {{if .Search}}to search them, give the ` + "`" + `code-search` + "`" + ` subagent that path, then Read the files it points to by their absolute paths.{{else}}use Read, Grep and Glob with absolute paths, e.g. Grep with path "{{.Root}}" to search every repository at once.{{end}}
+All of them live under {{.Root}}: read files by their absolute paths; a search with path "{{.Root}}" covers every repository at once.
 {{- else}}
-{{if .Search}}To search them, give the ` + "`" + `code-search` + "`" + ` subagent the absolute paths above.{{else}}Use Read, Grep and Glob with the absolute paths above.{{end}}
+Read and search them by the absolute paths above.
 {{- end}}
 {{if .Chat -}}
 Use them when the question is about how the code is used elsewhere: consumers and producers of APIs, events, database tables, configuration and shared libraries.

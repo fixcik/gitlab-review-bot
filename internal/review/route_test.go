@@ -41,7 +41,7 @@ func TestLightRouteDocsOnly(t *testing.T) {
 	if req.MCP != nil || strings.Contains(req.SystemPrompt, "submit_finding") {
 		t.Fatalf("light run got MCP: %+v", req.MCP)
 	}
-	// Haiku would delegate its searches to haiku: no search subagent here.
+	// The light model searches itself: no search subagent here.
 	if req.Model != "haiku" || req.SearchModel != "" || req.DeepReviewModel != "" ||
 		strings.Contains(req.SystemPrompt, "deep-review") || strings.Contains(req.SystemPrompt, "code-search") {
 		t.Fatalf("light run: model %q search %q", req.Model, req.SearchModel)
