@@ -201,7 +201,7 @@ func (r *Reviewer) handleReview(ctx context.Context, job core.Job) (err error) {
 	ctx = r.preparePrompt(ctx, rv)
 	defer rv.sk.release()
 	err = r.mcp.RunReview(ctx, job, rv.ms, func(ms *mcp.Run) (core.RunRequest, func(string) error, error) {
-		return r.reviewRequest(ctx, rv, ms)
+		return r.reviewRequest(ctx, rv, ms, false)
 	})
 	rv.ms.Close() // the run is over: its MCP token is refused from now on
 	if err != nil {

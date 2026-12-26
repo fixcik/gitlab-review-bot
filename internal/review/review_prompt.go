@@ -38,8 +38,9 @@ func (r *Reviewer) preparePrompt(ctx context.Context, rv *reviewRun) context.Con
 // reviewRequest renders the review request with the MCP tools of ms (nil or
 // dropped = without them, the full prompt sections) and the parser of its
 // answer (it sets rv.out). The MCP fallback (mcp/fallback.go) builds it a
-// second time without the tools when the CLI did not connect.
-func (r *Reviewer) reviewRequest(ctx context.Context, rv *reviewRun, ms *mcp.Run) (core.RunRequest, func(string) error, error) {
+// second time without the tools when the CLI did not connect. secondLook is
+// the request of the second look (followup.go).
+func (r *Reviewer) reviewRequest(ctx context.Context, rv *reviewRun, ms *mcp.Run, secondLook bool) (core.RunRequest, func(string) error, error) {
 	sys, err := r.reviewSystemPrompt(rv, ms)
 	if err != nil {
 		return core.RunRequest{}, nil, err
@@ -54,7 +55,7 @@ func (r *Reviewer) reviewRequest(ctx context.Context, rv *reviewRun, ms *mcp.Run
 	if rv.mg != nil {
 		migSys = rv.mg.System
 	}
-	req := withLateSystem(r.withRoute(rv.rt, core.RunRequest{
+	req := withLateSystem(r.withRoute(rv.rt, secondLook, core.RunRequest{
 		Dir: rv.co.Dir(), Prompt: prompt, SystemPrompt: sys, BaseDir: rv.bs.Dir,
 		JSONSchema: r.reviewSchema(rv, ms), Timeout: r.env.Cfg.Claude.Timeout.D(),
 		ContextDirs: rv.rc.Dirs, SkillsDir: rv.sk.dir, MCP: ms.Server(),

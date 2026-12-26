@@ -2461,7 +2461,7 @@ breaking changes) get `claude.model` (default sonnet; the verification run:
   to `code-search`, the main model only reads files and greps inside files it
   has named (a mere suggestion was ignored: 2 calls in 376 runs).
 - The MR review run on the normal route only (`env.WithReviewModels`; not
-  the light route, chat or verification) also gets `"deep-review": {tools:
+  the light route, the second look, chat or verification) also gets `"deep-review": {tools:
   [Read, Grep, Glob], model: <claude.deep_review_model>}` (default opus) in the
   same `--agents` value and `Task(deep-review)`. `ModelsNote(search,
   deep)` makes one call mandatory on a non-trivial MR (changed files with

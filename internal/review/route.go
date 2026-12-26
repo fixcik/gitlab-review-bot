@@ -319,9 +319,14 @@ func fileKinds(files []string) string {
 
 // withRoute fills the models of the review run: the light and the heavy
 // route get their model and no deep-review subagent (the heavy route keeps
-// the search subagent, the light one has none); the normal route is env.WithReviewModels.
-func (r *Reviewer) withRoute(rt reviewRoute, req core.RunRequest) core.RunRequest {
+// the search subagent, the light one has none); the normal route is
+// env.WithReviewModels, and its second look (followup.go) is env.WithModels,
+// without deep-review.
+func (r *Reviewer) withRoute(rt reviewRoute, secondLook bool, req core.RunRequest) core.RunRequest {
 	if !rt.light() && rt.name != routeHeavy {
+		if secondLook {
+			return r.env.WithModels(req)
+		}
 		return r.env.WithReviewModels(req)
 	}
 	req.Model, req.SearchModel, req.DeepReviewModel = rt.model, r.env.Cfg.Claude.SearchModel, ""

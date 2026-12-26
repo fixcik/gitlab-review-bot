@@ -16,7 +16,9 @@ import (
 // more in high findings) at about the cost of one more review run. Its answer
 // adds findings only; the summary, labels and the rest stay those of the
 // first run. It runs without MCP tools (the full prompt sections), so a
-// failed second look never touches the first review's session.
+// failed second look never touches the first review's session. It has no
+// deep-review subagent: the first run decides whether to ask it, and a second
+// call would cost as much again.
 
 // followUpSimilarity is the Jaccard of the words from which two findings on
 // near lines are the same problem (the threshold of RevEngine's merge).
@@ -33,7 +35,7 @@ func (r *Reviewer) followUp(ctx context.Context, rv *reviewRun) {
 		rv.log.Warn("review: second look skipped by the global limit", "err", err, "reason", dec.Reason)
 		return
 	}
-	req, _, err := r.reviewRequest(ctx, rv, nil)
+	req, _, err := r.reviewRequest(ctx, rv, nil, true)
 	if err != nil {
 		rv.log.Warn("review: second look request", "err", err)
 		return
