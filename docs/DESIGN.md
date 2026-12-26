@@ -2457,6 +2457,9 @@ breaking changes) get `claude.model` (default sonnet; the verification run:
   `--allowedTools … Task(code-search)` and explicit denies for the built-in
   agents seen in `system/init.agents` (general-purpose, Explore, Plan, claude,
   claude-code-guide, statusline-setup); dontAsk refuses any other agent.
+  `ModelsNote` requires it: a search across the repository or `/repos` goes
+  to `code-search`, the main model only reads files and greps inside files it
+  has named (a mere suggestion was ignored: 2 calls in 376 runs).
 - The MR review run on the normal route only (`env.WithReviewModels`; not
   the light route, chat or verification) also gets `"deep-review": {tools:
   [Read, Grep, Glob], model: <claude.deep_review_model>}` (default opus) in the
