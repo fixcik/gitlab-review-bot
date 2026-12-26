@@ -23,7 +23,7 @@ func TestRenderMigrationsPromptHints(t *testing.T) {
 		"(target branch at the fork point)",
 		"app/migrations/0002.py (Django, MODIFIED existing migration)",
 		"app/migrations/0002.py:4 rename_column orders.a -> b: why to check:",
-		"Text search: not done (поиск не удался); search the deployed code yourself.",
+		"Text search: not done (поиск не удался); search the deployed code.",
 		"app/migrations/0002.py:9 alter_type Order.total (uncertain extraction: the call may not change this): why to check:",
 	} {
 		if !strings.Contains(p, w) {
