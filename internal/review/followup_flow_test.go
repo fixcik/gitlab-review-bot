@@ -12,6 +12,7 @@ import (
 func TestFollowUpAddsFindingsInFlow(t *testing.T) {
 	h := reviewtest.New(t)
 	h.Cfg.Review.FollowUp = true
+	h.Cfg.Claude.DeepReviewModel = "opus"
 	h.Runner.Resps = []reviewtest.RunResp{
 		{Out: reviewtest.ReviewOut(t, []output.Finding{
 			{Path: "cache.go", Line: 2, Severity: "minor", Title: "Race on map", Body: "The map is accessed without a lock."},
@@ -32,6 +33,14 @@ func TestFollowUpAddsFindingsInFlow(t *testing.T) {
 	}
 	if strings.Contains(h.Runner.Reqs[0].Prompt, "## Second review") {
 		t.Errorf("the first run must not carry the second look block")
+	}
+	// deep-review is asked once per review: by the first run only.
+	if first := h.Runner.Reqs[0]; first.DeepReviewModel != "opus" || !strings.Contains(first.SystemPrompt, "deep-review") {
+		t.Errorf("first run: deep-review model %q", first.DeepReviewModel)
+	}
+	if second := h.Runner.Reqs[1]; second.DeepReviewModel != "" || strings.Contains(second.SystemPrompt, "deep-review") ||
+		second.Model != h.Runner.Reqs[0].Model || !strings.Contains(second.SystemPrompt, "`code-search` subagent") {
+		t.Errorf("second look: model %q deep-review %q, system prompt:\n%s", second.Model, second.DeepReviewModel, second.SystemPrompt)
 	}
 	if len(h.GL.Published) != 2 {
 		t.Fatalf("published %d notes, want 2 (the repeat dropped): %+v", len(h.GL.Published), h.GL.Published)
