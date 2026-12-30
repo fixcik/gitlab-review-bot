@@ -123,6 +123,9 @@ type APIChange struct {
 	// for specs converted from Swagger 2.0.
 	File string
 	Line int
+	// lowered: oasdiff rated the change ERR, the bot made it a warning
+	// (responseAdditions). It still explains the exit code 1 of the tool.
+	lowered bool
 }
 
 // APIChanges is the changelog of one OpenAPI spec changed by the MR.
