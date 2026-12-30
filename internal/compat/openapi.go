@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -65,7 +66,9 @@ func (c *Checker) checkOpenAPI(ctx context.Context, m *materializer, spec, lang 
 		c.failed(res, SourceOasdiff, spec, "непонятный вывод oasdiff", out)
 		return
 	}
-	if out.ExitCode == 1 && len(errs) == 0 {
+	// Exit 1 (--fail-on ERR) needs an ERR finding, one the bot lowered to a
+	// warning included.
+	if out.ExitCode == 1 && len(errs) == 0 && !slices.ContainsFunc(items, func(it APIChange) bool { return it.lowered }) {
 		c.failed(res, SourceOasdiff, spec, "oasdiff завершился с ошибкой", out)
 		return
 	}

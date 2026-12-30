@@ -68,7 +68,8 @@ func ParseOasdiffChangelog(out []byte, spec string, converted bool) (items []API
 	}
 	for _, it := range raw {
 		lvl := oasdiffLevel(it.Level)
-		if lvl >= 3 && responseAdditions[it.ID] {
+		lowered := lvl >= 3 && responseAdditions[it.ID]
+		if lowered {
 			lvl = 2
 		}
 		c := Change{Source: SourceOasdiff, Path: spec, Rule: it.ID, Fingerprint: it.Fingerprint}
@@ -98,6 +99,7 @@ func ParseOasdiffChangelog(out []byte, spec string, converted bool) (items []API
 		items = append(items, APIChange{
 			Level: lvl, Rule: it.ID, Operation: strings.ToUpper(strings.TrimSpace(it.Operation)),
 			Endpoint: strings.TrimSpace(it.Path), Text: text, File: c.Path, Line: c.Line,
+			lowered: lowered,
 		})
 		if lvl < 2 {
 			continue
